@@ -14,7 +14,7 @@ const THEMES := {
 	"jungle": {"sky0": Color(0.36, 0.58, 0.52), "sky1": Color(0.70, 0.82, 0.62), "far": Color(0.28, 0.48, 0.36), "mid": Color(0.25, 0.42, 0.30),
 		"top": Color(0.38, 0.66, 0.30), "body": Color(0.45, 0.33, 0.24), "goo": Color(0.45, 0.55, 0.25), "deco": "vines", "rain": "coconut", "music": "fight3"},
 	"bathroom": {"sky0": Color(0.72, 0.86, 0.92), "sky1": Color(0.86, 0.94, 0.95), "far": Color(0.62, 0.80, 0.86), "mid": Color(0.95, 0.95, 0.95),
-		"top": Color(0.92, 0.94, 0.96), "body": Color(0.60, 0.78, 0.86), "goo": Color(0.40, 0.70, 0.75), "deco": "tiles", "rain": "soap", "music": "fight2"},
+		"top": Color(0.70, 0.80, 0.90), "body": Color(0.36, 0.55, 0.70), "goo": Color(0.40, 0.70, 0.75), "deco": "tiles", "rain": "soap", "music": "fight2"},
 	"candy": {"sky0": Color(0.93, 0.70, 0.82), "sky1": Color(0.98, 0.88, 0.80), "far": Color(0.85, 0.60, 0.78), "mid": Color(0.70, 0.52, 0.80),
 		"top": Color(0.98, 0.72, 0.84), "body": Color(0.52, 0.32, 0.26), "goo": Color(0.92, 0.45, 0.60), "deco": "candy", "rain": "cupcake", "music": "fight3"},
 	"snow": {"sky0": Color(0.62, 0.74, 0.90), "sky1": Color(0.90, 0.93, 0.98), "far": Color(0.78, 0.84, 0.94), "mid": Color(0.88, 0.92, 0.98),

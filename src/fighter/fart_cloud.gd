@@ -45,26 +45,3 @@ func _physics_process(delta: float) -> void:
 	if age > (2.0 if big else 1.4):
 		queue_free()
 	queue_redraw()
-
-
-func _draw() -> void:
-	var r := radius()
-	var a := clampf(1.0 - (age - 0.6) / 0.8, 0.0, 1.0)
-	var base := Color(0.70, 0.66, 0.36, 0.55 * a)
-	var dark := Color(0.52, 0.48, 0.25, 0.45 * a)
-	for p in puffs:
-		var pr: float = p["r"] * r * (1.0 + age * 0.4)
-		var pos: Vector2 = p["o"] * r * 0.75 + Vector2(0, -age * 14.0 * p["s"])
-		draw_circle(pos, pr + 4, dark)
-	for p in puffs:
-		var pr: float = p["r"] * r * (1.0 + age * 0.4)
-		var pos: Vector2 = p["o"] * r * 0.75 + Vector2(0, -age * 14.0 * p["s"])
-		draw_circle(pos, pr, base)
-		draw_circle(pos + Vector2(-pr * 0.3, -pr * 0.3), pr * 0.35, Color(1, 1, 0.8, 0.15 * a))
-	# stink lines
-	for i in 3:
-		var x := (i - 1) * r * 0.5
-		var pts := PackedVector2Array()
-		for j in 6:
-			pts.append(Vector2(x + sin(age * 9.0 + j + i) * 8.0, -r * 0.6 - j * 10.0 - age * 40.0))
-		draw_polyline(pts, Color(0.45, 0.55, 0.25, 0.8 * a), 4.0, true)

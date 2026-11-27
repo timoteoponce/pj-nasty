@@ -1,4 +1,4 @@
-extends Node2D
+extends Node
 ## Endless party: the game boots straight into a fight between bots. Pressing any button on a
 ## keyboard side or gamepad takes over a character. Last one standing wins a crown, then on to
 ## the next scenario. Forever.
@@ -10,7 +10,6 @@ const ROUND_HURRY := 55.0
 const ROUND_STINK := 85.0
 
 var arena: Arena
-var cam: Camera2D
 var hud: Hud
 var scenarios := []
 var order := []
@@ -19,7 +18,6 @@ var state_t := 0.0
 var round_t := 0.0
 var winner: Fighter
 var level_count := 0
-var _shake := 0.0
 var _hitstop := 0.0
 var _slowmo := 1.0
 var _fast := 1.0
@@ -44,11 +42,6 @@ func _ready() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	if Game.args.has("shot"):
 		_shot_t = float(Game.args.get("shot-at", "4.0"))
-	cam = Camera2D.new()
-	cam.position = Vector2(960, 540)
-	cam.process_callback = Camera2D.CAMERA2D_PROCESS_IDLE
-	add_child(cam)
-	cam.make_current()
 	var layer := CanvasLayer.new()
 	layer.layer = 10
 	add_child(layer)
@@ -120,8 +113,6 @@ func _start_round() -> void:
 			hud.level_tags.append("Bouncy!")
 			break
 	hud.level_card = 2.6
-	cam.zoom = Vector2.ONE
-	cam.position = Vector2(960, 540)
 	_slowmo = 1.0
 	Sfx.music(String(arena.theme.get("music", "fight")))
 	Sfx.play("spawn")
@@ -156,9 +147,10 @@ func _process(delta: float) -> void:
 	Engine.time_scale = _slowmo * _fast * (0.08 if _hitstop > 0.0 else 1.0)
 	_esc_t = maxf(0.0, _esc_t - ud)
 	state_t += ud * _fast
-	_camera(ud)
 	_poll_joins(ud)
 	_clock += ud
+	if Game.args.has("fps") and int(_clock / 5.0) != int((_clock - ud) / 5.0):
+		print("FPS %d process=%.1fms physics=%.1fms draws=%d" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 	if _shot_t >= 0.0 and _clock > _shot_t:
 		_shot_t = -1.0
 		_screenshot(String(Game.args["shot"]))
@@ -210,6 +202,7 @@ func _process(delta: float) -> void:
 				if winner:
 					Game.crowns[winner.idx] += 1
 					winner.crown_dance = true
+					arena.view.focus(winner)
 					winner.hp = maxi(winner.hp, 1)
 					hud.winner_idx = winner.idx
 					Sfx.play("fanfare")
@@ -248,23 +241,9 @@ func _process(delta: float) -> void:
 				_start_round()
 
 
-func _camera(ud: float) -> void:
-	_shake = maxf(0.0, _shake - ud * 30.0)
-	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
-	if state == "winner" and winner and is_instance_valid(winner):
-		var target := winner.global_position + Vector2(0, -40)
-		target.x = clampf(target.x, 600.0, 1320.0)
-		target.y = clampf(target.y, 340.0, 740.0)
-		cam.position = cam.position.lerp(target, 1.0 - exp(-ud * 4.0))
-		cam.zoom = cam.zoom.lerp(Vector2(1.6, 1.6), 1.0 - exp(-ud * 3.0))
-	else:
-		cam.position = cam.position.lerp(Vector2(960, 540), 1.0 - exp(-ud * 6.0))
-		cam.zoom = cam.zoom.lerp(Vector2.ONE, 1.0 - exp(-ud * 6.0))
-	cam.offset = off
-
-
 func shake(amount: float) -> void:
-	_shake = minf(28.0, maxf(_shake, amount))
+	if arena:
+		arena.view.shake(amount)
 
 
 func hitstop(secs: float) -> void:

@@ -1,7 +1,7 @@
 # PJ-Nasty
 
-A wobbly party brawler for kids (ages 3–15). Silly blob characters **slap**, **barf**, **fart** and
-**scream** ("BRO!", "FAH!", "DUDE!", "BARF!"...) at each other. Last one standing wins a crown,
+A wobbly 2.5D stick-man party brawler for kids (ages 3–15). Floppy big-headed stick-men **slap**,
+**barf**, **fart** and **scream** ("BRO!", "FAH!", "DUDE!", "BARF!"...) at each other in lit 3D levels. Last one standing wins a crown,
 then it's straight on to the next level, forever.
 
 There are no menus. The game starts already playing, with six computer-controlled characters fighting.
@@ -55,14 +55,21 @@ and a bot takes that character back. `F11` toggles fullscreen, `F5` skips the le
   toy room, factory, clouds, haunted, desert, underwater, playground). Some have low gravity, wind,
   water drag, slippery ice or bouncy jelly floors. After a full tour the order is shuffled.
 
-Everything is drawn and synthesized in code: no image or sound files. The voices come from a tiny formant
+Everything is built and synthesized in code: no models, images or sound files. The voices come from a tiny formant
 synthesizer, so they need no text-to-speech software.
+
+**How it's put together:** the rules run on an invisible 2D plane: movement, hits, bots and hazards,
+covered by `./build.sh check`. A 3D layer mirrors that plane with lighting, shadows and cartoon outlines.
+It draws springy stick-men that ragdoll when knocked out, 3D hazards and themed scenery. You only move
+left/right and jump, so it stays easy for little kids.
 
 ## Code map
 
 * `src/main.gd`: round flow (intro → fight → finish → winner → next level), joining, camera shake and hit-stop
 * `src/arena/scenarios.gd`: **all levels and themes** (add a level by appending to `all()`)
-* `src/arena/arena.gd`: builds a level, draws the animated backgrounds, helps the bots
-* `src/arena/platform.gd`, `src/arena/hazard.gd`: platforms and hazards
-* `src/fighter/fighter.gd`: the wobbly characters, attacks and drawing; `bot.gd` is the CPU brain
+* `src/arena/arena.gd`: builds a level's gameplay plane and helps the bots
+* `src/arena/platform.gd`, `src/arena/hazard.gd`: platform and hazard rules
+* `src/fighter/fighter.gd`: movement, attacks and health; `bot.gd` is the CPU brain
+* `src/view/`: the 3D look: `stage3d.gd` (lights, camera, platforms), `stickman.gd` (characters and ragdolls),
+  `backdrop.gd` (themed scenery), `hazard_view.gd`, `thing_view.gd`, `fx3d.gd` (particles and comic words)
 * `src/autoload/sfx.gd`: sound effects, voice and music synthesis; `controls.gd` handles keyboard and gamepads

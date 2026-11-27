@@ -50,6 +50,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var vs := get_viewport_rect().size
+	_draw_world_overlays(vs)
 	_draw_cards(vs)
 	if winner_screen:
 		_draw_winner(vs)
@@ -64,6 +65,20 @@ func _draw() -> void:
 		Icons.text(self, Vector2(vs.x * 0.5, vs.y * 0.5 - 4), "Press Esc again to quit", 46, Icons.INK, 1, Color(0, 0, 0, 0))
 	if wipe > 0.0:
 		_draw_wipe(vs)
+
+
+func _draw_world_overlays(vs: Vector2) -> void:
+	var arena: Arena = main.arena
+	if arena == null or arena.view == null or winner_screen:
+		return
+	for f in arena.fighters:
+		if not f.alive:
+			continue
+		var top := f.global_position + Vector2(0, -f.h * 0.5 - 20.0)
+		if arena.view.behind_camera(top):
+			continue
+		var o := arena.view.screen(top) + Vector2(0, -40)
+		f.draw_overlay(self, o, vs.x)
 
 
 func _draw_cards(vs: Vector2) -> void:
@@ -210,7 +225,7 @@ func _draw_winner(vs: Vector2) -> void:
 		who = "P%d  %s" % [Game.player_num[winner_idx], who]
 	Icons.text(self, Vector2(vs.x * 0.5, vs.y * 0.2 + 110), who, 70, Game.player_color(winner_idx) if f.is_human() else Color.WHITE, 10)
 	# crown above the winner on screen
-	var sp: Vector2 = get_viewport().get_canvas_transform() * (f.global_position + Vector2(0, -f.h * 0.5 - 60))
+	var sp: Vector2 = main.arena.view.screen(f.global_position + Vector2(0, -f.h * 0.5 - 50))
 	draw_set_transform(sp + Vector2(0, -bounce), sin(t * 3.0) * 0.15, Vector2.ONE)
 	_crown(Vector2.ZERO, 46.0, true)
 	draw_set_transform(Vector2.ZERO)

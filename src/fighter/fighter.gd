@@ -414,8 +414,6 @@ func die(how: String) -> void:
 	set_deferred("collision_mask", 0)
 	if how == "fall":
 		Sfx.play("whee", data["pitch"], -2.0)
-		global_position.y = minf(global_position.y, 1120.0)
-		global_position.x = clampf(global_position.x, 60.0, 1860.0)
 	elif how == "goo":
 		Sfx.play("splash", 1.0, -2.0)
 	else:
@@ -462,25 +460,6 @@ func _anim(delta: float) -> void:
 	else:
 		tgt = Vector2(facing, 0.1)
 	look = look.lerp(tgt, 0.12)
-
-
-func _draw() -> void:
-	if not alive:
-		_draw_ghost()
-		return
-	var hc := Game.health_color(hp_frac())
-	if hp <= 2:
-		hc = hc.lerp(Color(1, 0.55, 0.55), 0.35 + 0.35 * sin(t * 14.0))
-	if flash > 0.0:
-		hc = hc.lerp(Color.WHITE, 0.75)
-	var lean_t := Transform2D(lean, Vector2.ZERO)
-	draw_set_transform_matrix(lean_t)
-	_draw_legs(hc)
-	_draw_arms(hc, true)
-	Fighter.paint(self, Vector2.ZERO, 1.0, data, hc, _face_state(), sq, wobble, t)
-	_draw_arms(hc, false)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-	_draw_overlay()
 
 
 func _face_state() -> Dictionary:
@@ -692,138 +671,54 @@ static func _paint_hat(ci: CanvasItem, center: Vector2, bw: float, bh: float, s:
 			ci.draw_rect(base, ac)
 
 
-func _draw_legs(hc: Color) -> void:
-	var foot_c := (data["accent"] as Color).darkened(0.35)
-	for side in [-1.0, 1.0]:
-		var hip := Vector2(side * w * 0.2, h * 0.36)
-		var ph := walk_ph + (0.0 if side < 0.0 else PI)
-		var fx := sin(ph) * 20.0
-		var lift := maxf(0.0, -cos(ph)) * 12.0
-		if not is_on_floor() and alive:
-			fx = side * 8.0 + sin(t * 16.0 + side) * 6.0
-			lift = 6.0 + side * 4.0
-		var foot := Vector2(side * w * 0.22 + fx, h * 0.5 + 4.0 - lift)
-		var knee := (hip + foot) * 0.5 + Vector2(facing * 8.0, 0)
-		var leg := PackedVector2Array([hip, knee, foot])
-		draw_polyline(leg, INK, 15.0, true)
-		draw_polyline(leg, hc.darkened(0.08), 8.0, true)
-		draw_colored_polygon(Icons.ellipse(foot + Vector2(facing * 8, 2), 19, 11, 14), INK)
-		draw_colored_polygon(Icons.ellipse(foot + Vector2(facing * 8, 1), 15, 8, 14), foot_c)
+# ------------------------------------------------------------------ screen overlay
 
-
-func _draw_arms(hc: Color, back: bool) -> void:
-	for side in [-1.0, 1.0]:
-		var is_front: bool = (side == facing)
-		if is_front == back:
-			continue
-		var sh := Vector2(side * w * 0.42, h * 0.02)
-		var hand := sh + Vector2(side * 22.0, 34.0 + sin(t * 6.0 + side) * 4.0)
-		var hand_r := 11.0
-		var walking := absf(velocity.x) > 30.0 and is_on_floor()
-		if walking:
-			hand.y += sin(walk_ph + (PI if side > 0 else 0.0)) * 8.0
-		if not is_on_floor():
-			hand = sh + Vector2(side * 38.0, -22.0 + sin(t * 20.0 + side) * 10.0)
-		var big_slap := power("slap")
-		match act:
-			"slap":
-				if is_front:
-					var k := clampf(act_t / 0.1, 0.0, 1.0) * (1.0 - clampf((act_t - 0.2) / 0.15, 0.0, 1.0))
-					var reach := (150.0 if big_slap else 95.0)
-					hand = hand.lerp(Vector2(facing * (w * 0.5 + reach * 0.7), -h * 0.15), k)
-					hand_r = 11.0 + k * (22.0 if big_slap else 8.0)
-			"scream":
-				hand = Vector2(facing * w * 0.15 + side * 30.0, -h * 0.05)
-			"barf":
-				hand = Vector2(side * w * 0.25, h * 0.25)
-			"fart":
-				hand = Vector2(-facing * w * 0.45, h * 0.3)
-		if crown_dance:
-			hand = sh + Vector2(side * 30.0, -60.0 + sin(t * 12.0 + side * 1.5) * 18.0)
-		if big_slap and is_front and act != "slap":
-			hand_r = 16.0
-		var mid := (sh + hand) * 0.5 + Vector2(0, 10.0)
-		var arm := PackedVector2Array([sh, mid, hand])
-		draw_polyline(arm, INK, 14.0, true)
-		draw_polyline(arm, hc.darkened(0.05), 7.0, true)
-		draw_circle(hand, hand_r + 3.5, INK)
-		draw_circle(hand, hand_r, hc.lightened(0.1))
-
-
-func _draw_overlay() -> void:
-	# power-up timers: icon with a ring that drains
+## Drawn by the HUD at `o` = screen point just above the head: power-up timers (icon + draining
+## ring), the player badge, the controls card after joining and sweat drops when nearly out.
+func draw_overlay(ci: CanvasItem, o: Vector2, screen_w: float) -> void:
 	var keys := powers.keys()
-	var y := -h * 0.5 - 62.0
+	var y := o.y
 	if keys.size() > 0:
-		var x0 := -(keys.size() - 1) * 26.0
+		var x0 := o.x - (keys.size() - 1) * 26.0
 		for i in keys.size():
 			var k: String = keys[i]
 			var c := Vector2(x0 + i * 52.0, y)
 			var left: float = powers[k] / POWER_TIME
 			var blinking: bool = powers[k] < 2.5 and fmod(t, 0.3) < 0.15
-			draw_circle(c, 24.0, Icons.INK)
-			draw_circle(c, 20.0, Color(0.98, 0.96, 0.9) if not blinking else Color(1, 0.7, 0.7))
-			draw_arc(c, 22.0, -PI * 0.5, -PI * 0.5 + TAU * left, 32, Icons.COLORS[k].darkened(0.1), 5.0, true)
-			Icons.draw(self, k, c, 11.0)
+			ci.draw_circle(c, 24.0, Icons.INK)
+			ci.draw_circle(c, 20.0, Color(0.98, 0.96, 0.9) if not blinking else Color(1, 0.7, 0.7))
+			ci.draw_arc(c, 22.0, -PI * 0.5, -PI * 0.5 + TAU * left, 32, Icons.COLORS[k].darkened(0.1), 5.0, true)
+			Icons.draw(ci, k, c, 11.0)
 		y -= 52.0
-	# player badge with arrow
 	if device != "":
 		var pc := Game.player_color(idx)
 		var label := "P%d" % Game.player_num[idx]
 		var bob := sin(t * 5.0) * 4.0 - (join_flash * 30.0)
-		var r := Rect2(Vector2(-34, y - 26 + bob), Vector2(68, 44))
-		Icons.panel(self, r, pc, 14.0, 4.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(-14, y + 18 + bob), Vector2(14, y + 18 + bob), Vector2(0, y + 34 + bob)]), Icons.INK)
-		draw_colored_polygon(PackedVector2Array([Vector2(-9, y + 17 + bob), Vector2(9, y + 17 + bob), Vector2(0, y + 27 + bob)]), pc)
-		Icons.text(self, Vector2(0, y - 6 + bob), label, 30, Color.WHITE if pc.get_luminance() < 0.8 else Icons.INK, 5)
+		var r := Rect2(Vector2(o.x - 34, y - 26 + bob), Vector2(68, 44))
+		Icons.panel(ci, r, pc, 14.0, 4.0)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(o.x - 14, y + 18 + bob), Vector2(o.x + 14, y + 18 + bob), Vector2(o.x, y + 34 + bob)]), Icons.INK)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(o.x - 9, y + 17 + bob), Vector2(o.x + 9, y + 17 + bob), Vector2(o.x, y + 27 + bob)]), pc)
+		Icons.text(ci, Vector2(o.x, y - 6 + bob), label, 30, Color.WHITE if pc.get_luminance() < 0.8 else Icons.INK, 5)
 		y -= 60.0
-	if card_t > 0.0 and device != "":
-		_draw_card(y)
+		if card_t > 0.0:
+			_draw_card(ci, Vector2(o.x, y), screen_w)
 	if hp <= 3 and hp > 0 and fmod(t, 0.8) < 0.5:
-		# sweat drops
-		var sd := Vector2(w * 0.45, -h * 0.35 + fmod(t, 0.8) * 30.0)
-		draw_circle(sd, 7, Icons.INK)
-		draw_circle(sd, 5, Color(0.6, 0.85, 1.0))
+		var sd := o + Vector2(w * 0.4, 50.0 + fmod(t, 0.8) * 30.0)
+		ci.draw_circle(sd, 7, Icons.INK)
+		ci.draw_circle(sd, 5, Color(0.6, 0.85, 1.0))
 
 
-func _draw_card(y: float) -> void:
+func _draw_card(ci: CanvasItem, at: Vector2, screen_w: float) -> void:
 	var hs := Controls.hint_set(device)
 	var items := [["move", hs["move"]], ["jump", hs["jump"]], ["slap", hs["slap"]], ["barf", hs["barf"]], ["fart", hs["fart"]], ["scream", hs["scream"]]]
 	var cw := 92.0
 	var total := cw * items.size()
 	var a := clampf(card_t, 0.0, 1.0)
-	var r := Rect2(Vector2(-total * 0.5, y - 118), Vector2(total, 112))
-	r.position.x = clampf(r.position.x + global_position.x, 10.0, 1910.0 - r.size.x) - global_position.x
-	modulate.a = 1.0
-	Icons.panel(self, r, Color(0.98, 0.96, 0.9, a), 16.0, 4.0)
+	var r := Rect2(Vector2(at.x - total * 0.5, at.y - 118), Vector2(total, 112))
+	r.position.x = clampf(r.position.x, 10.0, screen_w - 10.0 - r.size.x)
+	r.position.y = maxf(r.position.y, 110.0)
+	Icons.panel(ci, r, Color(0.98, 0.96, 0.9, a), 16.0, 4.0)
 	for i in items.size():
 		var c := Vector2(r.position.x + cw * (i + 0.5), r.position.y + 36)
-		Icons.draw(self, items[i][0], c, 24.0)
-		Icons.key_cap(self, c + Vector2(0, 50), items[i][1], 20)
-
-
-func _draw_ghost() -> void:
-	var a := clampf(1.0 - (ghost_t - 1.6) / 1.0, 0.0, 1.0)
-	if a <= 0.0:
-		return
-	var up := ghost_t * 160.0
-	var c := Vector2(sin(ghost_t * 5.0) * 18.0, -up)
-	var col := Color(1, 1, 1, 0.75 * a)
-	var gw := w * 0.42
-	var gh := h * 0.45
-	var pts := PackedVector2Array()
-	for i in 16:
-		var ang := PI + PI * i / 15.0
-		pts.append(c + Vector2(cos(ang) * gw, sin(ang) * gh))
-	for i in 7:
-		var x := gw - 2.0 * gw * i / 6.0
-		pts.append(c + Vector2(x, gh * 0.6 + (10.0 if i % 2 == 0 else -4.0) + sin(ghost_t * 10.0 + i) * 4.0))
-	draw_colored_polygon(pts, col)
-	var ink := Color(Icons.INK, a)
-	for sx in [-0.35, 0.35]:
-		var ep := c + Vector2(sx * gw, -gh * 0.35)
-		draw_line(ep + Vector2(-7, -7), ep + Vector2(7, 7), ink, 4)
-		draw_line(ep + Vector2(-7, 7), ep + Vector2(7, -7), ink, 4)
-	draw_circle(c + Vector2(0, gh * 0.05), 8, ink)
-	# little halo
-	draw_arc(c + Vector2(0, -gh - 12), gw * 0.6, 0, TAU, 24, Color(1, 0.9, 0.4, a), 4)
+		Icons.draw(ci, items[i][0], c, 24.0)
+		Icons.key_cap(ci, c + Vector2(0, 50), items[i][1], 20)
