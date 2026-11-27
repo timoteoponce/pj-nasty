@@ -143,6 +143,11 @@ func shake(amount: float) -> void:
 		view.shake(amount)
 
 
+func punch(amount: float) -> void:
+	if view:
+		view.punch(amount)
+
+
 func hitstop(secs: float) -> void:
 	if main and main.has_method("hitstop"):
 		main.hitstop(secs)
@@ -280,6 +285,47 @@ func _physics_process(delta: float) -> void:
 		if pd["age"] < 6.0:
 			keep.append(pd)
 	puddles = keep
+
+
+# ------------------------------------------------------------------ physics self-test
+
+var debug_stats := {"frames": 0, "stuck": 0, "fell_through": 0, "falls": 0, "overlap": 0}
+
+
+## Counts fighters overlapping solid level geometry and falls that happened over solid ground.
+func debug_check() -> void:
+	debug_stats["frames"] += 1
+	for i in fighters.size():
+		for j in range(i + 1, fighters.size()):
+			var a := fighters[i]
+			var b := fighters[j]
+			if a.alive and b.alive and a.is_on_floor() and b.is_on_floor() and absf(a.global_position.x - b.global_position.x) < 12.0 and absf(a.global_position.y - b.global_position.y) < 12.0:
+				debug_stats["overlap"] += 1
+	var space := get_world_2d().direct_space_state
+	for f in fighters:
+		if not f.alive:
+			continue
+		var cs: CollisionShape2D = f.get_child(0)
+		var q := PhysicsShapeQueryParameters2D.new()
+		q.shape = cs.shape
+		q.transform = cs.global_transform.translated(Vector2(0, -2))
+		q.collision_mask = 1
+		q.margin = -3.0
+		if not space.intersect_shape(q, 1).is_empty():
+			debug_stats["stuck"] += 1
+			if debug_stats["stuck"] % 60 == 1:
+				print("STUCK %s at %s in %s" % [f.data["name"], f.global_position.round(), spec["name"]])
+
+
+func debug_fall(f: Fighter) -> void:
+	debug_stats["falls"] += 1
+	# a fall is only legit if there's a hole / goo / open side under where it left the screen
+	var x := f.global_position.x
+	if x > 0.0 and x < W and safe_ground(Vector2(x, 0), 1080.0) and not _in_goo(x):
+		var hit := ray(Vector2(x, 0), Vector2(x, 1080), 1)
+		if not hit.is_empty() and hit["position"].y >= Scenarios.FLOOR - 1.0:
+			debug_stats["fell_through"] += 1
+			print("FELL THROUGH %s at x=%d in %s (vel %s)" % [f.data["name"], x, spec["name"], f.velocity.round()])
 
 
 func start_hurry() -> void:

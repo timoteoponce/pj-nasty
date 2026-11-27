@@ -29,7 +29,9 @@ static func barf(f: Fighter, id: int, is_big: bool) -> Projectile:
 	p.big = is_big
 	p.radius = randf_range(11, 17) * (1.4 if is_big else 1.0)
 	p.dmg = 2 if is_big else 1
-	p.col = Icons.BARF.lerp(Color(0.85, 0.78, 0.35), randf() * 0.5)
+	# rainbow barf with the odd green chunk
+	p.col = [Color(1.0, 0.35, 0.45), Color(1.0, 0.65, 0.2), Color(1.0, 0.92, 0.3), Color(0.45, 0.9, 0.35),
+		Color(0.3, 0.75, 1.0), Color(0.7, 0.45, 1.0), Icons.BARF].pick_random()
 	p.life = 1.6
 	return p
 
@@ -117,7 +119,6 @@ func _physics_process(delta: float) -> void:
 						arena.fx.splat(nxt, col, 6)
 						arena.hitstop(0.03)
 					"word":
-						arena.fx.word(nxt + Vector2(0, -40), "POW!", Color(1, 0.9, 0.5), 38)
 						arena.hitstop(0.05)
 						arena.shake(4.0)
 					"ball":

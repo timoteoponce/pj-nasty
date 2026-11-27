@@ -7,13 +7,24 @@ const FIGHTERS := 6
 ## Each character keeps its look and voice. Body colour shows health (green → red), so identity
 ## comes from the shape, hat, eyes and the accent colour of the hat.
 const ROSTER := [
-	{"name": "Bobo", "w": 92.0, "h": 112.0, "hat": "cap", "eyes": 2, "accent": Color(0.30, 0.52, 0.86), "word": "BRO", "pitch": 1.0},
-	{"name": "Wiggles", "w": 110.0, "h": 92.0, "hat": "propeller", "eyes": 2, "accent": Color(0.93, 0.55, 0.20), "word": "YO", "pitch": 1.35},
-	{"name": "Noodle", "w": 74.0, "h": 132.0, "hat": "mohawk", "eyes": 3, "accent": Color(0.62, 0.38, 0.85), "word": "DUDE", "pitch": 1.15},
-	{"name": "Pickles", "w": 96.0, "h": 104.0, "hat": "bow", "eyes": 1, "accent": Color(0.90, 0.38, 0.62), "word": "HEY", "pitch": 1.55},
-	{"name": "Tootsie", "w": 104.0, "h": 108.0, "hat": "pirate", "eyes": 2, "accent": Color(0.25, 0.25, 0.32), "word": "FAH", "pitch": 0.78},
-	{"name": "Burpy", "w": 100.0, "h": 116.0, "hat": "chef", "eyes": 2, "accent": Color(0.95, 0.95, 0.92), "word": "BLEH", "pitch": 0.9},
+	{"name": "Bobo", "w": 92.0, "h": 112.0, "hat": "cap", "eyes": 2, "accent": Color(0.30, 0.52, 0.86), "word": "BRO", "pitch": 1.0, "body": Color(0.15, 0.50, 1.00)},
+	{"name": "Wiggles", "w": 110.0, "h": 92.0, "hat": "propeller", "eyes": 2, "accent": Color(0.93, 0.55, 0.20), "word": "YO", "pitch": 1.35, "body": Color(1.00, 0.55, 0.05)},
+	{"name": "Noodle", "w": 74.0, "h": 132.0, "hat": "mohawk", "eyes": 3, "accent": Color(0.62, 0.38, 0.85), "word": "DUDE", "pitch": 1.15, "body": Color(0.62, 0.28, 1.00)},
+	{"name": "Pickles", "w": 96.0, "h": 104.0, "hat": "bow", "eyes": 1, "accent": Color(0.90, 0.38, 0.62), "word": "HEY", "pitch": 1.55, "body": Color(1.00, 0.30, 0.70)},
+	{"name": "Tootsie", "w": 104.0, "h": 108.0, "hat": "pirate", "eyes": 2, "accent": Color(0.25, 0.25, 0.32), "word": "FAH", "pitch": 0.78, "body": Color(0.92, 0.12, 0.18)},
+	{"name": "Burpy", "w": 100.0, "h": 116.0, "hat": "chef", "eyes": 2, "accent": Color(0.95, 0.95, 0.92), "word": "BLEH", "pitch": 0.9, "body": Color(0.05, 0.78, 0.72)},
 ]
+
+## Fun outfit colours per character: shirt stripes and sneakers.
+const SHIRTS := [
+	[Color(0.20, 0.55, 1.00), Color(1.00, 0.95, 0.30)],
+	[Color(1.00, 0.45, 0.15), Color(0.55, 0.20, 0.90)],
+	[Color(0.70, 0.25, 0.95), Color(0.20, 0.95, 0.85)],
+	[Color(1.00, 0.30, 0.65), Color(1.00, 1.00, 1.00)],
+	[Color(0.15, 0.15, 0.25), Color(1.00, 0.25, 0.25)],
+	[Color(0.10, 0.80, 0.75), Color(1.00, 0.60, 0.20)],
+]
+const SNEAKERS := [Color(1.0, 0.25, 0.3), Color(0.2, 0.6, 1.0), Color(1.0, 0.8, 0.1), Color(0.4, 0.9, 0.3), Color(0.95, 0.4, 0.9), Color(1.0, 0.55, 0.1)]
 
 ## Badge colours for human players P1..P6 (kept away from the green/yellow/red health colours).
 const PLAYER_COLORS := [
@@ -75,14 +86,22 @@ func humans() -> int:
 	return c
 
 
+## Body colour: each character's own strong colour, fading toward a dull grey as health drops
+## (health shows in the body, but players are always easy to tell apart).
+static func body_color(idx: int, frac: float) -> Color:
+	var c: Color = ROSTER[idx]["body"]
+	var hurt := 1.0 - clampf(frac, 0.0, 1.0)
+	return c.lerp(Color(0.55, 0.52, 0.55), hurt * 0.6).darkened(hurt * 0.2)
+
+
 ## Health colour: green (full) → yellow → orange → red (almost out). Soft, not neon.
 static func health_color(frac: float) -> Color:
 	var stops := [
-		[1.0, Color(0.42, 0.78, 0.40)],
-		[0.70, Color(0.70, 0.82, 0.32)],
-		[0.50, Color(0.95, 0.80, 0.30)],
-		[0.30, Color(0.96, 0.57, 0.25)],
-		[0.0, Color(0.90, 0.30, 0.30)],
+		[1.0, Color(0.30, 0.85, 0.42)],
+		[0.70, Color(0.72, 0.90, 0.25)],
+		[0.50, Color(1.00, 0.82, 0.20)],
+		[0.30, Color(1.00, 0.55, 0.18)],
+		[0.0, Color(0.95, 0.22, 0.32)],
 	]
 	frac = clampf(frac, 0.0, 1.0)
 	for i in stops.size() - 1:

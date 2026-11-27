@@ -46,27 +46,41 @@ var ghost: Node3D
 var ghost_mat: StandardMaterial3D
 var _ghost_from := Vector2.ZERO
 var _poofed := false
+var handprint: Node3D
+var handprint_mat: StandardMaterial3D
+var dizzy_stars: Array[MeshInstance3D] = []
+var _hat_vel := Vector3.ZERO
+var _hat_flying := false
+var _hat_t := 0.0
 
 
 func setup(fighter: Fighter, st: Stage3D) -> void:
 	f = fighter
 	stage = st
-	head_r = f.h * 0.22 + f.w * 0.09
+	head_r = f.head_r()
 	leg_l = f.h * 0.36
 	torso_l = f.h * 0.2
 	arm_l = f.h * 0.36
 	var ink := Icons.INK
-	mat_body = Mats.own(Game.health_color(1.0), false, false, true)
-	mat_hand = Mats.own(Game.health_color(1.0).lightened(0.15), false, false, true)
-	for b in BONES:
-		var n := Mats.mi(Mats.cyl(b[2], b[2], 1.0, 10), mat_body, self)
+	mat_body = Mats.own(Game.body_color(f.idx, 1.0), false, false, true)
+	mat_hand = Mats.own(Color(0.98, 0.98, 0.96), false, false, true)   # white cartoon gloves
+	var shirt := _shirt_material(f.idx)
+	var shorts := Mats.toon((Game.SHIRTS[f.idx % 6][1] as Color).darkened(0.1))
+	for i in BONES.size():
+		var b: Array = BONES[i]
+		var torso := i == 0
+		var n := Mats.mi(Mats.cyl(0.15 if torso else b[2], 0.17 if torso else b[2], 1.0, 14 if torso else 10), shirt if torso else mat_body, self)
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		bone_nodes.append(n)
 	for jn in ["el_f", "el_b", "kn_f", "kn_b", "neck", "hip"]:
-		joint_balls[jn] = Mats.mi(Mats.sphere(0.075 if jn == "hip" else LIMB), mat_body, self)
+		joint_balls[jn] = Mats.mi(Mats.sphere(0.17 if jn == "hip" else LIMB), shorts if jn == "hip" else mat_body, self)
+	var shoe := Mats.toon(Game.SNEAKERS[f.idx % 6])
 	for side in ["f", "b"]:
-		hands[side] = Mats.mi(Mats.sphere(0.11), mat_hand, self)
-		feet[side] = Mats.mi(Mats.sphere(0.12), Mats.toon((f.data["accent"] as Color).darkened(0.35)), self, Vector3.ZERO, Vector3(1.4, 0.7, 0.9))
+		hands[side] = Mats.mi(Mats.sphere(0.12), mat_hand, self)
+		# a little thumb makes the glove read as a hand
+		Mats.mi(Mats.sphere(0.05), mat_hand, hands[side], Vector3(0.0, 0.08, 0.06))
+		feet[side] = Mats.mi(Mats.sphere(0.12), shoe, self, Vector3.ZERO, Vector3(1.6, 0.75, 1.0))
+		Mats.mi(Mats.sphere(0.12), Mats.solid(Color(1, 1, 1)), feet[side], Vector3(0, -0.04, 0), Vector3(1.02, 0.5, 1.02))
 	# head
 	head_node = Node3D.new()
 	add_child(head_node)
@@ -106,8 +120,36 @@ func setup(fighter: Fighter, st: Stage3D) -> void:
 	for sx in [-0.55, 0.55]:
 		Mats.mi(Mats.sphere(hr * 0.14), Mats.clear(Color(0.95, 0.45, 0.5, 0.45)), head_node, Vector3(sx * hr, -hr * 0.12, hr * 0.8), Vector3(1, 0.7, 0.4))
 	_build_hat(hr)
+	# red slap handprint on the cheek
+	handprint = Node3D.new()
+	head_node.add_child(handprint)
+	handprint_mat = Mats.own(Color(0.95, 0.15, 0.25, 0.8), true, true)
+	handprint.position = Vector3(hr * 0.35, -hr * 0.05, hr * 0.88)
+	Mats.mi(Mats.sphere(hr * 0.22), handprint_mat, handprint, Vector3.ZERO, Vector3(1, 1, 0.25))
+	for i in 4:
+		var fing := Mats.mi(Mats.cyl(hr * 0.05, hr * 0.05, hr * 0.28, 6), handprint_mat, handprint, Vector3((i - 1.5) * hr * 0.12, hr * 0.28, 0))
+		fing.rotation.z = (i - 1.5) * 0.2
+	handprint.visible = false
+	for i in 3:
+		dizzy_stars.append(Mats.mi(Mats.sphere(0.06), Mats.solid([Color(1, 0.9, 0.2), Color(1, 0.5, 0.8), Color(0.4, 0.9, 1)][i], 0.5, 1.5), self))
 	# soft blob shadow
 	shadow = Mats.mi(Mats.cyl(0.5, 0.5, 0.01, 20), Mats.clear(Color(0, 0, 0, 0.28), true), stage)
+
+
+func _shirt_material(i: int) -> StandardMaterial3D:
+	var cols: Array = Game.SHIRTS[i % 6]
+	var img := Image.create(4, 8, false, Image.FORMAT_RGBA8)
+	for y in 8:
+		for x in 4:
+			img.set_pixel(x, y, cols[0] if (y / 2) % 2 == 0 else cols[1])
+	var tex := ImageTexture.create_from_image(img)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.roughness = 0.7
+	m.uv1_scale = Vector3(1, 1.5, 1)
+	m.next_pass = Mats.outline_mat()
+	return m
 
 
 func _build_hat(hr: float) -> void:
@@ -190,6 +232,16 @@ func _local_pose() -> Dictionary:
 			hand.x += sin(f.walk_ph + (PI if side == "f" else 0.0)) * 16.0 * fc
 		if not on_floor:
 			hand = sh + Vector2(fc * sgn * 26.0, -arm_l * 0.55 + sin(t * 18.0 + sgn) * 10.0)
+		elif absf(f.velocity.x) > 420.0:
+			# windmill arms when sprinting
+			var a := t * 16.0 + (0.0 if side == "f" else PI)
+			hand = sh + Vector2(cos(a) * fc, sin(a)) * arm_l * 0.8
+		if f.still_t > 3.0:
+			# bored -> silly dance
+			var beat := f.still_t * 7.0
+			hand = sh + Vector2(fc * sgn * 26.0, -arm_l * (0.6 + 0.35 * sin(beat + sgn * 1.5)))
+		if f.dizzy_t > 0.0:
+			hand = sh + Vector2(sgn * 30.0 + sin(t * 8.0 + sgn) * 10.0, arm_l * 0.3 + cos(t * 7.0 + sgn) * 15.0)
 		var big_slap := f.power("slap")
 		match f.act:
 			"slap":
@@ -207,6 +259,10 @@ func _local_pose() -> Dictionary:
 			hand = sh + Vector2(fc * sgn * 22.0, -arm_l * 0.9 + sin(t * 12.0 + sgn * 1.5) * 12.0)
 		out["ha_" + side] = hand
 		out["el_" + side] = _ik(sh, hand, arm_l * 0.52, -fc, false)
+	if f.still_t > 3.0:
+		var beat := f.still_t * 7.0
+		out["hip"] = out["hip"] + Vector2(sin(beat) * 6.0, -absf(sin(beat)) * 5.0)
+		out["head"] = out["head"] + Vector2(sin(beat + 0.6) * 8.0, 0)
 	# squash & stretch around the feet, lean around the hips
 	var rot := Transform2D(f.lean, Vector2.ZERO)
 	for k in out:
@@ -215,6 +271,16 @@ func _local_pose() -> Dictionary:
 		if k != "ft_f" and k != "ft_b":
 			q = hip + rot * (q - hip)
 		out[k] = q
+	# somersault (double jump / super slap) and pratfall (slipped on barf)
+	if f.spin_t > 0.0:
+		var ang := -fc * TAU * (1.0 - f.spin_t / 0.42)
+		for k in out:
+			out[k] = (out[k] as Vector2).rotated(ang)
+	elif f.trip_t > 0.0:
+		var fall := -fc * 1.45 * clampf((0.8 - f.trip_t) / 0.12, 0.0, 1.0) * clampf(f.trip_t / 0.15, 0.0, 1.0)
+		var pivot := Vector2(0, feet_y)
+		for k in out:
+			out[k] = pivot + ((out[k] as Vector2) - pivot).rotated(fall)
 	return out
 
 
@@ -327,15 +393,18 @@ func _update_rag(delta: float) -> void:
 
 
 func _render() -> void:
-	var hc := Game.health_color(f.hp_frac())
+	var hc := Game.body_color(f.idx, f.hp_frac())
 	if f.hp <= 2 and f.alive:
 		hc = hc.lerp(Color(1, 0.55, 0.55), 0.35 + 0.35 * sin(f.t * 14.0))
 	if f.flash > 0.0:
 		hc = hc.lerp(Color.WHITE, 0.75)
+	if f.slime_t > 0.0:
+		hc = hc.lerp(Color(0.55, 0.95, 0.3), 0.6 * minf(1.0, f.slime_t))
+		if randf() < 0.12 and f.alive:
+			f.arena.fx.burst(p["head"] + Vector2(randf_range(-20, 20), 10), Color(0.55, 0.95, 0.3), 1, 40.0)
 	if not f.alive:
 		hc = hc.lerp(Color(0.75, 0.75, 0.8), 0.5)
 	mat_body.albedo_color = hc
-	mat_hand.albedo_color = hc.lightened(0.15)
 	var body_visible := not rag or rag_t < 2.2
 	var big_hand := 1.8 if f.power("slap") else 1.0
 	for i in BONES.size():
@@ -364,7 +433,20 @@ func _render() -> void:
 	if rag:
 		yaw = f.facing * 1.2
 		tilt = (p["head"] - p["neck"]).angle() + PI * 0.5
+	if f.head_spin_t > 0.0:
+		yaw += TAU * 2.0 * (1.0 - f.head_spin_t / 0.5)
 	head_node.rotation = Vector3(0, yaw, tilt)
+	handprint.visible = f.handprint_t > 0.0 and body_visible
+	handprint_mat.albedo_color = Color(0.95, 0.15, 0.25, 0.8 * minf(1.0, f.handprint_t))
+	var dz := (f.dizzy_t > 0.0 or (f.hp <= 3 and f.alive)) and body_visible
+	for i in dizzy_stars.size():
+		var st := dizzy_stars[i]
+		st.visible = dz
+		if dz:
+			var a := f.t * 6.0 + i * TAU / 3.0
+			var hr := head_r * Stage3D.PX
+			st.position = head_node.position + Vector3(cos(a) * hr * 1.2, hr * 1.1 + sin(a * 2.0) * 0.04, sin(a) * hr * 1.2)
+	_hat()
 	head_node.scale = Vector3(f.sq.x, f.sq.y, f.sq.x) if not rag else Vector3.ONE
 	_face()
 	if prop_blade:
@@ -399,13 +481,19 @@ func _face() -> void:
 		var er: float = e[2]
 		w.visible = not dead
 		var sy := 1.0
-		if f.blink > 0.0 or squint:
+		var es := 1.0
+		if f.hurt_face > 0.0:
+			es = 1.5   # eyes pop!
+		elif f.blink > 0.0 or squint:
 			sy = 0.15
-		w.scale = Vector3(1, sy, 1)
+		w.scale = Vector3(es, sy * es, es)
 		# pupils look toward the action
 		var lk := f.look.limit_length(1.0)
 		pu.position = Vector3(lk.x * f.facing * er * 0.3 + (0.25 * er), -lk.y * er * 0.3, er * 0.6)
-		pu.scale = Vector3.ONE * (0.75 if f.hp <= 3 else 1.0)
+		if f.dizzy_t > 0.0:
+			var a := f.t * 12.0
+			pu.position = Vector3(cos(a) * er * 0.35, sin(a) * er * 0.35, er * 0.6)
+		pu.scale = Vector3.ONE * (0.5 if f.hurt_face > 0.0 else (0.75 if f.hp <= 3 else 1.0))
 	var ms := Vector3(1.0, 0.25, 0.4)
 	var mc := Color(0.35, 0.08, 0.12)
 	match f.act:
@@ -428,6 +516,26 @@ func _face() -> void:
 	mouth.scale = ms
 	mouth_mat.albedo_color = mc
 	mouth.position = Vector3(0, -hr * 0.4, hr * 0.84)
+
+
+func _hat() -> void:
+	if hat == null:
+		return
+	if f.hat_off and not _hat_flying:
+		_hat_flying = true
+		var gt := hat.global_transform
+		head_node.remove_child(hat)
+		stage.add_child(hat)
+		hat.global_transform = gt
+		_hat_vel = Vector3(-f.facing * randf_range(1.5, 3.0), randf_range(4.0, 6.0), randf_range(0.5, 1.5))
+	if _hat_flying and hat.visible:
+		var dt := get_process_delta_time()
+		_hat_t += dt
+		_hat_vel.y -= 12.0 * dt
+		hat.position += _hat_vel * dt
+		hat.rotation += Vector3(7.0, 3.0, 9.0) * dt
+		if _hat_t > 2.5:
+			hat.visible = false
 
 
 func _ghost() -> void:
@@ -464,5 +572,7 @@ func _ghost() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(shadow):
 		shadow.queue_free()
+	if _hat_flying and is_instance_valid(hat):
+		hat.queue_free()
 	if is_instance_valid(ghost):
 		ghost.queue_free()

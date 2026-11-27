@@ -58,10 +58,35 @@ func splat(at: Vector2, col: Color, n: int) -> void:
 	burst(at, col, n, 340.0)
 
 
+const RAINBOW := [Color(1.0, 0.3, 0.4), Color(1.0, 0.6, 0.15), Color(1.0, 0.92, 0.25), Color(0.4, 0.95, 0.35),
+	Color(0.25, 0.75, 1.0), Color(0.7, 0.4, 1.0), Color(1, 1, 1)]
+
+
 func stars(at: Vector2, n: int) -> void:
 	for i in n:
 		var v := Vector2.from_angle(randf() * TAU) * randf_range(200, 460)
-		_add({"k": "star", "p": at, "v": v, "life": randf_range(0.35, 0.6), "r": randf_range(8, 13), "c": [Color(1, 0.9, 0.4), Color(1, 1, 1), Color(1, 0.75, 0.5)].pick_random(), "g": 300.0, "z": 0.8})
+		_add({"k": "star", "p": at, "v": v, "life": randf_range(0.35, 0.6), "r": randf_range(8, 13), "c": RAINBOW.pick_random(), "g": 300.0, "z": 0.8})
+
+
+## Little rainbow glitter (double jumps, power-ups).
+func sparkle(at: Vector2, n: int) -> void:
+	for i in n:
+		var v := Vector2(randf_range(-160, 160), randf_range(-60, 120))
+		_add({"k": "star", "p": at + Vector2(randf_range(-20, 20), 0), "v": v, "life": randf_range(0.4, 0.7), "r": randf_range(5, 9), "c": RAINBOW.pick_random(), "g": 200.0, "z": 0.5})
+
+
+## Big hit: white flash ball, rainbow stars and a ring.
+func impact(at: Vector2) -> void:
+	_add({"k": "puff", "p": at, "v": Vector2.ZERO, "life": 0.18, "r": 45.0, "c": Color(1, 1, 1, 0.9), "g": 0.0, "z": 0.9})
+	stars(at, 10)
+	ring(at, RAINBOW.pick_random(), 70.0)
+
+
+## Rainbow rings rippling out (screams, super slaps).
+func shockwave(at: Vector2, layers := 3) -> void:
+	for i in layers:
+		var col: Color = RAINBOW[(i * 2 + randi() % 2) % 6]
+		_rings.append({"n": null, "age": -i * 0.07, "r": (160.0 + i * 50.0) * Stage3D.PX, "c": col, "at": at, "life": 0.5})
 
 
 func puffs(at: Vector2, col: Color, n: int, speed: float) -> void:
@@ -109,6 +134,11 @@ func word(at: Vector2, s: String, col: Color, size := 40) -> void:
 	else:
 		l = _label_pool.pop_back()
 		l.visible = true
+	# stack on top of fresh words nearby instead of piling up
+	for w in words:
+		var wp: Vector2 = w["p"]
+		if w["age"] < 0.5 and absf(wp.x - at.x) < 170.0 and absf(wp.y - at.y) < 55.0:
+			at.y = wp.y - 55.0
 	l.text = s
 	l.font_size = int(size * 2.4)
 	l.outline_size = int(size * 0.5)
@@ -186,11 +216,19 @@ func _process(delta: float) -> void:
 	var rk := []
 	for r in _rings:
 		r["age"] += delta
+		if r["n"] == null:
+			if r["age"] < 0.0:
+				rk.append(r)
+				continue
+			var nn := Mats.mi(Mats.torus(0.85, 1.0), Mats.own(r["c"], true, true), self, Stage3D.to3(r["at"], 0.3))
+			nn.rotation.x = PI * 0.5
+			r["n"] = nn
 		var n: MeshInstance3D = r["n"]
-		if r["age"] > 0.45:
+		var life: float = r.get("life", 0.45)
+		if r["age"] > life:
 			n.queue_free()
 			continue
-		var k: float = r["age"] / 0.45
+		var k: float = r["age"] / life
 		n.scale = Vector3.ONE * r["r"] * (0.4 + k)
 		(n.material_override as StandardMaterial3D).albedo_color = Color(r["c"], 1.0 - k)
 		rk.append(r)

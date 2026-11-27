@@ -21,6 +21,21 @@ static func solid(c: Color, rough := 0.75, emit := 0.0, metal := 0.0) -> Standar
 	return m
 
 
+## Background version of a colour: muted and darker, so players and platforms stand out.
+static func muted(c: Color) -> Color:
+	var g := c.get_luminance()
+	return c.lerp(Color(g, g, g), 0.35).darkened(0.28)
+
+
+static func bg(c: Color, rough := 1.0, emit := 0.0, metal := 0.0) -> StandardMaterial3D:
+	return solid(muted(c), rough, emit * 0.6, metal)
+
+
+## Bold version of a colour for gameplay surfaces.
+static func bold(c: Color) -> Color:
+	return Color.from_hsv(c.h, minf(1.0, c.s * 1.2 + 0.05), clampf(c.v * 0.9, 0.0, 1.0))
+
+
 static var _outline: StandardMaterial3D
 
 

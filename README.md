@@ -19,7 +19,7 @@ Linux x86_64. Needs [mise](https://mise.jdx.dev). It installs Godot 4.7.2 (pinne
 | Command | What it does |
 |---|---|
 | `./build.sh run` | Play (fullscreen). `./build.sh run -- --windowed --scenario 7` starts windowed on level 7 |
-| `./build.sh check` | Headless smoke test: audio, every level, full rounds, a player joining |
+| `./build.sh check` | Headless smoke test: audio, every level, full rounds, physics (nobody stuck or falling through floors), a player joining |
 | `./build.sh install` | Export a standalone binary and install it into `~/.local` (app menu + `pj-nasty` command) |
 | `./build.sh uninstall` | Remove the user install |
 | `./build.sh pads` | List connected gamepads |
@@ -40,10 +40,26 @@ Linux x86_64. Needs [mise](https://mise.jdx.dev). It installs Godot 4.7.2 (pinne
 Up to 6 players (2 on the keyboard, the rest on gamepads). Leave a controller alone for 2 minutes
 and a bot takes that character back. `F11` toggles fullscreen, `F5` skips the level, `Esc` twice quits.
 
+## Silly stuff each button does
+
+* **Slap 👋**: a white cartoon glove smacks them and leaves a red handprint on their face. Their head
+  spins around. Three quick slaps in a row make a spinning **SUPER SLAP**.
+* **Barf 🤮**: rainbow barf with sprinkles. Anyone hit gets **slimed**: green, drippy and slow. Barf
+  puddles are slippery, so running through them can make you fall flat on your back.
+* **Fart 💨**: a green and purple stink cloud with buzzing flies. It blasts people away and makes them
+  **dizzy**: stars circle their head and they zig-zag around. In the air it works as a rocket boost.
+* **Scream 📢**: the word flies out in rainbow letters with rainbow shockwave rings. It knocks
+  people back and **blows their hat off**.
+* **Jump on someone's head** for a bouncy STOMP. Characters bump into each other instead of
+  walking through, and crushers are solid blocks you can ride.
+* **Jump twice** for a somersault. Turning around at full speed makes a squeaky skid. Sprinting makes
+  the arms windmill. Stand still for a few seconds and your stick-man starts dancing.
+
 ## How it plays
 
-* **Body colour is health**: green → yellow → orange → red. 12 hits and you're out (you become a
-  little ghost). The top bar also shows everyone's health, crowns and players.
+* **Every character has its own strong colour** (blue, orange, purple, pink, red, teal). It fades to
+  dull grey as they get hurt and flashes when they're nearly out. A green → red bar over each head
+  shows health too. 12 hits and you're out (you become a little ghost).
 * **Holes, goo, lava and water** are an instant out. Spikes, spinners, boxing gloves, crushers, zappers,
   cannons and things falling from the sky hurt you. Trampolines, fans, bumpers, ice, conveyor belts and
   moving platforms just make things wild.

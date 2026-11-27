@@ -99,7 +99,7 @@ func _draw_cards(vs: Vector2) -> void:
 		Icons.panel(self, r, bg, 16.0, 5.0 if human else 3.0)
 		if human:
 			draw_rect(Rect2(r.position + Vector2(4, 4), Vector2(6, r.size.y - 8)), border)
-		var col := Game.health_color(f.hp_frac()) if f.alive else Color(0.75, 0.75, 0.78)
+		var col := Game.body_color(i, f.hp_frac()) if f.alive else Color(0.75, 0.75, 0.78)
 		var face := {"mouth": "smile" if f.alive else "worried", "eyes": "open" if f.alive else "dead", "look": Vector2(1, 0), "facing": 1.0, "hp": f.hp}
 		Fighter.paint(self, r.position + Vector2(46, 46), 0.42, f.data, col, face, Vector2.ONE, 0.0, t)
 		var name_col := Icons.INK if f.alive else Color(0.35, 0.33, 0.38)
@@ -120,7 +120,7 @@ func _draw_cards(vs: Vector2) -> void:
 		if f.alive:
 			var pw := 74.0 * f.hp_frac()
 			draw_rect(Rect2(lx + 1, r.position.y + 76, 74, 6), Color(0, 0, 0, 0.15))
-			draw_rect(Rect2(lx + 1, r.position.y + 76, pw, 6), col.darkened(0.1))
+			draw_rect(Rect2(lx + 1, r.position.y + 76, pw, 6), Game.health_color(f.hp_frac()))
 
 
 func _crown(c: Vector2, s: float, gold: bool) -> void:

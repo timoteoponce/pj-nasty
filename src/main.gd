@@ -30,12 +30,13 @@ var _test := false
 var _said_ready := false
 var _shot_t := -1.0
 var _clock := 0.0
+var _phys_total := {"stuck": 0, "fell_through": 0, "frames": 0, "overlap": 0}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	scenarios = Scenarios.all()
-	_test = Game.args.has("scenario-test")
+	_test = Game.args.has("scenario-test") or Game.args.has("physics-test")
 	if Game.args.has("fast") or _test:
 		_fast = 3.0
 	if DisplayServer.get_name() != "headless" and not Game.args.has("windowed") and not Game.args.has("shot"):
@@ -169,6 +170,8 @@ func _process(delta: float) -> void:
 				Sfx.play("drum")
 				shake(8.0)
 		"fight":
+			if Game.args.has("physics-test"):
+				arena.debug_check()
 			round_t += ud * _fast
 			if round_t > ROUND_HURRY and not arena.hurry:
 				arena.start_hurry()
@@ -181,7 +184,7 @@ func _process(delta: float) -> void:
 					for f in arena.alive_fighters():
 						f.hurt(1, Vector2(randf_range(-200, 200), -300), null, -1, "hazard")
 			var alive := arena.alive_fighters()
-			if alive.size() <= 1 or (_test and round_t > 7.0):
+			if alive.size() <= 1 or (_test and round_t > (20.0 if Game.args.has("physics-test") else 7.0)):
 				print("ROUND TIME %.1fs" % round_t)
 				winner = alive[0] if alive.size() == 1 else null
 				if _test and alive.size() > 1:
@@ -230,7 +233,16 @@ func _process(delta: float) -> void:
 					print("DEMO OK rounds=%d" % _rounds_done)
 					get_tree().quit()
 					return
+				if Game.args.has("physics-test"):
+					_phys_total["stuck"] += arena.debug_stats["stuck"]
+					_phys_total["fell_through"] += arena.debug_stats["fell_through"]
+					_phys_total["frames"] += arena.debug_stats["frames"]
+					_phys_total["overlap"] += arena.debug_stats["overlap"]
 				if _test and _rounds_done >= scenarios.size():
+					if Game.args.has("physics-test"):
+						print("PHYSICS frames=%d stuck=%d fell_through=%d overlap=%d" % [_phys_total["frames"], _phys_total["stuck"], _phys_total["fell_through"], _phys_total["overlap"]])
+						if _phys_total["stuck"] * 1000 < _phys_total["frames"] and _phys_total["fell_through"] == 0:
+							print("PHYSICS OK")
 					print("SCENARIOS OK %d" % _rounds_done)
 					get_tree().quit()
 					return

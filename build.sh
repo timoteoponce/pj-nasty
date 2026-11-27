@@ -75,6 +75,7 @@ cmd_check() {
   _run_check "audio synthesis" "audio ready" --script res://tools/audio_probe.gd
   _run_check "every scenario" "SCENARIOS OK" -- --scenario-test
   _run_check "3 full bot rounds + winner screens" "DEMO OK" -- --rounds 3 --fast
+  _run_check "physics: nobody stuck in walls or falling through floors" "PHYSICS OK" -- --physics-test
   _run_check "player joins and plays a round" "JOIN kb1" -- --rounds 1 --fast --join kb1 --scenario 4
   ok "All checks passed"
 }

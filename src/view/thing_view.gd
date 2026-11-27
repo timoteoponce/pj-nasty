@@ -10,6 +10,8 @@ var label: Label3D
 var shadow: MeshInstance3D
 var puffs := []
 var mat: StandardMaterial3D
+var mat2: StandardMaterial3D
+var flies: Array[MeshInstance3D] = []
 var spin := Vector3.ZERO
 var _chute: Node3D
 
@@ -43,7 +45,7 @@ func setup(n: Node2D, st: Stage3D) -> void:
 				body.add_child(label)
 				# sound-wave rings
 				for i in 3:
-					var ring := Mats.mi(Mats.torus(0.85, 1.0), Mats.clear(Color(1, 1, 1, 0.45), true), body)
+					var ring := Mats.mi(Mats.torus(0.85, 1.0), Mats.clear(Color([Color(1, 0.4, 0.5), Color(1, 0.9, 0.3), Color(0.3, 0.8, 1)][i], 0.55), true), body)
 					ring.rotation.y = PI * 0.5
 					puffs.append(ring)
 			"ball":
@@ -83,12 +85,17 @@ func setup(n: Node2D, st: Stage3D) -> void:
 			var line := Mats.mi(Mats.cyl(0.01, 0.01, 1.0, 4), ink, _chute)
 			Mats.span(line, Vector3(cos(a) * 0.6, 1.0, sin(a) * 0.6), Vector3(0, 0.25, 0))
 	elif n is FartCloud:
-		mat = Mats.own(Color(0.70, 0.66, 0.36, 0.55), true)
+		# green + purple stink, with flies buzzing around
+		mat = Mats.own(Color(0.55, 0.85, 0.30, 0.55), true)
+		mat2 = Mats.own(Color(0.70, 0.45, 0.90, 0.5), true)
 		var fc := n as FartCloud
+		var i := 0
 		for pdata in fc.puffs:
-			var m := Mats.mi(Mats.sphere(1.0), mat, body)
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var m := Mats.mi(Mats.sphere(1.0), mat if i % 3 != 0 else mat2, body)
 			puffs.append([m, pdata, randf_range(-0.4, 0.4)])
+			i += 1
+		for j in 4:
+			flies.append(Mats.mi(Mats.sphere(0.035), Mats.solid(Icons.INK), body))
 	_follow(0.0)
 
 
@@ -150,6 +157,8 @@ func _follow(delta: float) -> void:
 		if p.kind == "word":
 			var k := p.age / p.life
 			label.scale = Vector3.ONE * (1.0 + p.age * 1.2)
+			var hue := Color.from_hsv(fmod(p.age * 2.5 + float(p.attack_id % 7) * 0.13, 1.0), 0.55, 1.0)
+			label.modulate = hue
 			label.modulate.a = clampf(1.0 - (k - 0.7) / 0.3, 0.0, 1.0)
 			label.outline_modulate.a = label.modulate.a
 			label.position.y = sin(p.age * 30.0) * 0.04
@@ -179,7 +188,12 @@ func _follow(delta: float) -> void:
 		var fc := node as FartCloud
 		var r := fc.radius() * Stage3D.PX
 		var a := clampf(1.0 - (fc.age - 0.6) / 0.8, 0.0, 1.0)
-		mat.albedo_color = Color(0.70, 0.66, 0.36, 0.55 * a)
+		mat.albedo_color = Color(0.55, 0.85, 0.30, 0.55 * a)
+		mat2.albedo_color = Color(0.70, 0.45, 0.90, 0.5 * a)
+		for j in flies.size():
+			var ang := fc.age * (9.0 + j) + j * 1.7
+			flies[j].position = Vector3(cos(ang) * r * 0.9, sin(ang * 1.3) * r * 0.5 + r * 0.4, sin(ang) * 0.5)
+			flies[j].visible = a > 0.05
 		for item in puffs:
 			var m: MeshInstance3D = item[0]
 			var pd: Dictionary = item[1]

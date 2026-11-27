@@ -16,6 +16,8 @@ var _was_on := false
 var _pop := 0.0
 var _head := Vector2.ZERO
 var _head_prev := Vector2.ZERO
+var _body: AnimatableBody2D
+var _body_cs: CollisionShape2D
 
 
 func setup(s: Dictionary, a: Arena) -> void:
@@ -26,6 +28,21 @@ func setup(s: Dictionary, a: Arena) -> void:
 	phase = s.get("phase", 0.0)
 	_rain_t = randf_range(1.5, 3.0)
 	z_index = 3 if type != "goo" else 8
+	if type == "crusher":
+		# the block is solid: you can stand on it and can't walk through it
+		_body = AnimatableBody2D.new()
+		_body.collision_layer = 1
+		_body.collision_mask = 0
+		_body.sync_to_physics = true
+		var cs := CollisionShape2D.new()
+		var r := RectangleShape2D.new()
+		r.size = Vector2(float(s["w"]) - 8.0, 150.0)
+		cs.shape = r
+		cs.position = Vector2(float(s["w"]) * 0.5, 80.0)
+		_body.add_child(cs)
+		_body_cs = cs
+		_body.position = Vector2(s["x"], s["top"])
+		add_child(_body)
 
 
 func _cooldown(f: Fighter, secs: float) -> bool:
@@ -123,6 +140,17 @@ func _physics_process(delta: float) -> void:
 			var bottom: float = spec["bottom"]
 			var bh := 160.0
 			var by := lerpf(top, bottom - bh, st[0]) + bh   # bottom edge of the block
+			_body.position = Vector2(x0, by - bh)
+			# not solid while slamming, or while someone is caught under/inside it
+			var block := Rect2(x0 + 6, by - bh + 4, w - 12, bh - 8)
+			var clear: bool = not st[1]
+			for f in arena.fighters:
+				if f.alive:
+					var fr := Rect2(f.global_position - Vector2(f.w * 0.21, f.h * 0.5), Vector2(f.w * 0.42, f.h))
+					if fr.intersects(block):
+						clear = false
+			if _body_cs.disabled == clear:
+				_body_cs.set_deferred("disabled", not clear)
 			if st[1]:
 				for f in arena.fighters:
 					var r := f.hurt_rect()

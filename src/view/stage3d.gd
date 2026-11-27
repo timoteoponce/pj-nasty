@@ -15,7 +15,7 @@ var fx: Fx3D
 var t := 0.0
 var _shake := 0.0
 var _focus: Node2D
-var _zoomed := 0.0
+var _punch := 0.0
 var _plat_nodes := []     # [Platform, Node3D, jelly?]
 var _goo := []            # [Node3D top surface, base y]
 var _puddles: Array[MeshInstance3D] = []
@@ -61,6 +61,8 @@ func _environment() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
 	var s0: Color = theme["sky0"]
 	var s1: Color = theme["sky1"]
+	s0 = Mats.muted(s0)
+	s1 = Mats.muted(s1).lightened(0.08)
 	sky_mat.sky_top_color = s0
 	sky_mat.sky_horizon_color = s1
 	sky_mat.ground_horizon_color = s1
@@ -110,8 +112,8 @@ func _environment() -> void:
 func _platform(p: Platform) -> void:
 	var root := Node3D.new()
 	add_child(root)
-	var top: Color = theme["top"]
-	var body: Color = theme["body"]
+	var top: Color = Mats.bold(theme["top"])
+	var body: Color = Mats.bold(theme["body"]).darkened(0.12)
 	var w := p.size.x * PX
 	var thin := p.is_thin()
 	var depth := 2.2 if thin else 3.4
@@ -276,21 +278,48 @@ func shake(amount: float) -> void:
 	_shake = minf(28.0, maxf(_shake, amount))
 
 
+## Quick camera push-in on big hits.
+func punch(amount: float) -> void:
+	_punch = maxf(_punch, amount)
+
+
 func focus(n: Node2D) -> void:
 	_focus = n
 
 
 func _camera(delta: float) -> void:
 	_shake = maxf(0.0, _shake - delta * 30.0)
+	_punch = maxf(0.0, _punch - delta * 3.0)
 	var target_pos := CAM_POS
 	var target_look := CAM_LOOK
+	# frame the action: zoom in when the fighters are close together, out when spread
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	var n := 0
+	for f in arena.fighters:
+		if f.alive and f.global_position.y < 1100.0:
+			lo = lo.min(f.global_position)
+			hi = hi.max(f.global_position)
+			n += 1
+	if n > 0 and not Game.args.has("nozoom"):
+		var aspect := get_viewport().get_visible_rect().size.aspect()
+		var c3 := to3((lo + hi) * 0.5, 0.0)
+		var need_h := maxf((hi.y - lo.y) * PX + 4.8, ((hi.x - lo.x) * PX + 7.0) / aspect)
+		need_h = clampf(need_h, 7.2, 11.4)
+		var half_w := need_h * 0.5 * aspect
+		var half_h := need_h * 0.5
+		c3.x = clampf(c3.x, -9.9 + half_w, 9.9 - half_w) if half_w < 9.9 else 0.0
+		c3.y = clampf(c3.y + 0.5, -1.4 + half_h, 9.6 - half_h)
+		var dist := half_h / tan(deg_to_rad(cam.fov * 0.5))
+		target_look = Vector3(c3.x, c3.y, 0)
+		target_pos = target_look + Vector3(0, 1.3, dist).normalized() * dist
 	if _focus and is_instance_valid(_focus):
 		var fp := to3(_focus.global_position, 0.0)
 		fp.x = clampf(fp.x, -6.0, 6.0)
 		fp.y = clampf(fp.y, 0.5, 6.0)
 		target_look = fp + Vector3(0, 0.4, 0)
 		target_pos = fp + Vector3(0, 1.5, 6.5)
-	var k := 1.0 - exp(-delta * 3.5)
+	var k := 1.0 - exp(-delta * 3.2)
 	var cur_look: Vector3 = cam.get_meta("look", CAM_LOOK)
 	var new_pos := cam.position.lerp(target_pos, k)
 	var new_look := cur_look.lerp(target_look, k)
@@ -298,7 +327,7 @@ func _camera(delta: float) -> void:
 	var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.006
 	cam.position = new_pos
 	cam.look_at(new_look + off)
-	cam.position += off
+	cam.position += off + (new_look - new_pos).normalized() * _punch * 1.2
 
 
 ## Screen position (viewport pixels) of a gameplay point.
