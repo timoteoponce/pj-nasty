@@ -1,0 +1,40 @@
+; Engine configuration file.
+; PJ-Nasty - wobbly party brawler for kids
+
+config_version=5
+
+[application]
+
+config/name="PJ-Nasty"
+config/description="Wobbly party brawler: slaps, farts, barfs and screams"
+run/main_scene="res://src/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+run/max_fps=60
+
+[autoload]
+
+Sfx="*res://src/autoload/sfx.gd"
+Controls="*res://src/autoload/controls.gd"
+Game="*res://src/autoload/game.gd"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/window_width_override=1600
+window/size/window_height_override=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[physics]
+
+common/physics_ticks_per_second=60
+2d/default_gravity=2400.0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_2d=2
+environment/defaults/default_clear_color=Color(0.16, 0.14, 0.22, 1)

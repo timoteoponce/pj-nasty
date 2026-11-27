@@ -1,0 +1,10 @@
+[tools]
+godot = "4.7.2-stable"
+
+[tasks.run]
+description = "Play PJ-Nasty"
+run = "./build.sh run"
+
+[tasks.check]
+description = "Import + headless smoke test"
+run = "./build.sh check"
