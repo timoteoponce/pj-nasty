@@ -1,13 +1,13 @@
 class_name Icons
-## Hand-drawn vector icons (no emoji fonts needed): slap, barf, fart, scream, heart, jump.
+## Hand-drawn vector icons (no emoji fonts needed): slap, burp, fart, scream, heart, jump.
 
 const INK := Color(0.15, 0.12, 0.20)
 const FART := Color(0.66, 0.62, 0.34)
-const BARF := Color(0.62, 0.80, 0.30)
+const BURP := Color(0.80, 0.64, 1.00)
 const SKIN := Color(1.0, 0.86, 0.72)
 
 const COLORS := {
-	"slap": Color(1.0, 0.80, 0.62), "barf": Color(0.62, 0.80, 0.30), "fart": Color(0.70, 0.62, 0.36),
+	"slap": Color(1.0, 0.80, 0.62), "burp": Color(0.80, 0.64, 1.00), "fart": Color(0.70, 0.62, 0.36),
 	"scream": Color(0.98, 0.92, 0.55), "heart": Color(0.95, 0.40, 0.48), "jump": Color(0.60, 0.80, 0.98),
 }
 
@@ -59,20 +59,14 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float) -> void:
 			ci.draw_line(c, c + Vector2(s * 0.75, s * 0.1), SKIN, s * 0.24, true)
 			ci.draw_circle(c + Vector2(s * 0.75, s * 0.1), s * 0.12, SKIN)
 			ci.draw_circle(c + Vector2(0, s * 0.1), s * 0.45, SKIN)
-		"barf":
-			var pts := PackedVector2Array()
-			for i in 20:
-				var a := TAU * i / 20.0
-				var r := s * (0.62 if a > PI else 0.62 + 0.35 * pow(absf(sin(a * 0.5 - PI * 0.25 + 0.785)), 6))
-				pts.append(c + Vector2(cos(a) * s * 0.62, sin(a) * r) + Vector2(0, s * 0.15))
-			# drop: circle + pointy top
-			ci.draw_circle(c + Vector2(0, s * 0.2), s * 0.62, INK)
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.55, s * 0.0), c + Vector2(0, -s * 0.95), c + Vector2(s * 0.55, s * 0.0)]), INK)
-			ci.draw_circle(c + Vector2(0, s * 0.2), s * 0.5, BARF)
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.44, s * 0.05), c + Vector2(0, -s * 0.78), c + Vector2(s * 0.44, s * 0.05)]), BARF)
-			ci.draw_circle(c + Vector2(-s * 0.15, s * 0.25), s * 0.12, Color(0.85, 0.72, 0.35))
-			ci.draw_circle(c + Vector2(s * 0.2, s * 0.4), s * 0.09, Color(0.85, 0.55, 0.35))
-			ci.draw_circle(c + Vector2(-s * 0.2, -s * 0.1), s * 0.1, Color(1, 1, 1, 0.5))
+		"burp":
+			# a cluster of bubbles
+			for bb in [[Vector2(-0.3, 0.25), 0.5], [Vector2(0.38, -0.05), 0.4], [Vector2(-0.05, -0.5), 0.3]]:
+				var bc: Vector2 = c + bb[0] * s
+				var br: float = bb[1] * s
+				ci.draw_circle(bc, br + s * 0.1, INK)
+				ci.draw_circle(bc, br, BURP)
+				ci.draw_circle(bc + Vector2(-br * 0.35, -br * 0.35), br * 0.28, Color(1, 1, 1, 0.85))
 		"fart":
 			for p in [Vector2(-0.45, 0.15), Vector2(0.4, 0.2), Vector2(0, -0.2), Vector2(0.05, 0.35)]:
 				ci.draw_circle(c + p * s, s * 0.45, INK)

@@ -2,7 +2,7 @@ class_name Prize
 extends Node2D
 ## A gift that floats down on a parachute. Touch it to power up a move (or heal with a heart).
 
-const KINDS := ["fart", "barf", "slap", "scream", "heart"]
+const KINDS := ["fart", "burp", "slap", "scream", "heart"]
 
 var kind := "fart"
 var arena: Arena

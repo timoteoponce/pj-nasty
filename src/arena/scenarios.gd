@@ -1,7 +1,8 @@
 class_name Scenarios
 ## All arenas. The world is 1920x1080; the main floor top is at y=940; falling below y=1150 is out.
 ##
-## Platform kinds: solid, oneway (jump up through, down+jump drops), ice, conveyor, moving, bouncy.
+## Platform kinds: solid, ice, conveyor, moving, bouncy. Every platform is solid from all sides:
+## you can stand on it and bonk your head on it, never pass through it.
 ## Hazards: spikes, goo (kill liquid), spinner, hammer, crusher, fan, bouncer, cannon, zapper,
 ## bumper, rain. Arena modifiers: gravity (multiplier), drag (water), wind, open (no side walls).
 
@@ -49,7 +50,7 @@ const THEMES := {
 static func G(x0: float, x1: float, kind := "solid") -> Dictionary:
 	return {"k": kind, "r": Rect2(x0, FLOOR, x1 - x0, 240)}
 
-static func P(x: float, y: float, w: float, kind := "oneway") -> Dictionary:
+static func P(x: float, y: float, w: float, kind := "solid") -> Dictionary:
 	return {"k": kind, "r": Rect2(x, y, w, 26)}
 
 static func B(x: float, y: float, w: float, h: float, kind := "solid") -> Dictionary:
@@ -122,7 +123,7 @@ static func all() -> Array:
 		"plats": [G(0, 1920), B(160, 760, 200, 180), B(360, 600, 200, 340), P(760, 560, 400), B(1360, 600, 200, 340), B(1560, 760, 200, 180)],
 		"hazards": [{"t": "bouncer", "x": 600, "y": FLOOR, "w": 120}, {"t": "bouncer", "x": 1200, "y": FLOOR, "w": 120}, {"t": "rain", "every": 4.0}]})
 	L.append({"name": "Lava Elevators", "theme": "volcano",
-		"plats": [B(0, 700, 300, 60), B(1620, 700, 300, 60), M(380, 820, 200, 0, -420, 4.0), M(860, 380, 200, 0, 420, 4.0), M(1340, 820, 200, 0, -420, 4.0), P(820, 860, 280)],
+		"plats": [B(0, 700, 300, 60), B(1620, 700, 300, 60), M(380, 820, 200, 0, -420, 4.0), M(860, 300, 200, 0, 360, 4.0), M(1340, 820, 200, 0, -420, 4.0), P(820, 860, 280)],
 		"hazards": [goo(0, 1920, 990), {"t": "rain", "every": 5.0}]})
 	L.append({"name": "Wobbly Bridge", "theme": "jungle",
 		"plats": [B(0, 640, 520, 600), B(1400, 640, 520, 600), P(520, 650, 880), P(830, 400, 260)],

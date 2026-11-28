@@ -11,7 +11,7 @@ func _initialize() -> void:
 			quit(1)
 			return
 	print("audio ready in %d ms" % (Time.get_ticks_msec() - t0))
-	for k in ["w_BRO", "w_FAH", "a_FIGHT", "a_WINNER", "fart", "barf"]:
+	for k in ["w_BRO", "w_FAH", "a_FIGHT", "a_WINNER", "fart", "burp"]:
 		var w: AudioStreamWAV = sfx.sounds[k][0]
 		var d := w.data
 		var peak := 0

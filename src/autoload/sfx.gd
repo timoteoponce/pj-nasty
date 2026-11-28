@@ -1,5 +1,5 @@
 extends Node
-## Every sound is synthesized at startup: farts, barfs, slaps, boings, a tiny formant
+## Every sound is synthesized at startup: farts, burps, slaps, boings, a tiny formant
 ## "voice" that says the scream words and announcer lines, and chiptune music. No asset files.
 
 const RATE := 22050
@@ -17,7 +17,7 @@ const WORDS := {
 	"BRO": [["b", 50], ["r", 70], ["o", 330]],
 	"FAH": [["f", 130], ["a", 380]],
 	"DUDE": [["d", 40], ["u", 340], ["d", 60]],
-	"BARF": [["b", 40], ["a", 170], ["R", 160], ["f", 150]],
+	"BURP": [["b", 40], ["R", 300], ["p", 60]],
 	"YO": [["y", 70], ["o", 330]],
 	"HEY": [["h", 80], ["e", 200], ["i", 140]],
 	"WHAT": [["w", 70], ["U", 230], ["t", 60]],
@@ -205,30 +205,31 @@ static func _fart(dur: float, f0: float, wob: float, sputter: float, vol := 0.7)
 	return out
 
 
-static func _barf(dur: float, vol := 0.6) -> PackedFloat32Array:
+static func _burp(dur: float, vol := 0.6) -> PackedFloat32Array:
 	var n := int(dur * RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var ph := 0.0
 	var y1 := 0.0
 	var y2 := 0.0
+	var rattle_ph := 0.0
 	for i in n:
 		var t := float(i) / n
-		# gurgling voice "bleuuargh": glottal saw through a sweeping resonance + wet noise
-		var f0 := lerpf(160.0, 85.0, t) * (1.0 + 0.15 * sin(t * 90.0))
+		# a rattly, bubbly "BUUURP": low pulse that flutters, through an "ur" resonance
+		var f0 := lerpf(118.0, 82.0, t) * (1.0 + 0.04 * sin(t * 40.0))
 		ph += f0 / RATE
-		var src := (2.0 * fposmod(ph, 1.0) - 1.0) * 0.6 + randf_range(-1, 1) * (0.5 + 0.4 * sin(t * 50.0))
-		var fc := lerpf(900.0, 380.0, t) + 200.0 * sin(t * 30.0)
-		var r := exp(-PI * 220.0 / RATE)
+		rattle_ph += lerpf(28.0, 18.0, t) / RATE
+		var pulse := 1.0 if fposmod(ph, 1.0) < 0.22 else -0.28
+		var flutter := 0.55 + 0.45 * sin(rattle_ph * TAU) + randf_range(-0.12, 0.12)
+		var src := pulse * flutter
+		var fc := lerpf(560.0, 430.0, t)
+		var r := exp(-PI * 160.0 / RATE)
 		var b1 := 2.0 * r * cos(TAU * fc / RATE)
 		var y := (1.0 - r) * src + b1 * y1 - r * r * y2
 		y2 = y1
 		y1 = y
-		var bubbles := 0.0
-		if randf() < 0.002:
-			bubbles = 0.0
-		var env := minf(1.0, t * 12.0) * minf(1.0, (1.0 - t) * 4.0)
-		out[i] = tanh(y * 5.0) * env * vol + bubbles
+		var env := minf(1.0, t * 30.0) * minf(1.0, (1.0 - t) * 5.0)
+		out[i] = tanh(y * 6.0 + src * 0.12) * env * vol
 	return out
 
 
@@ -246,8 +247,8 @@ func _make_sounds() -> void:
 	for i in 2:
 		_add("toot", _fart(randf_range(0.12, 0.2), randf_range(180, 260), 0.1, 0.1, 0.5))
 	for i in 3:
-		_add("barf", _barf(randf_range(0.5, 0.75)))
-	_add("bigbarf", _barf(1.2, 0.75))
+		_add("burp", _burp(randf_range(0.5, 0.75)))
+	_add("bigburp", _burp(1.2, 0.75))
 	for i in 3:
 		_add("slap", _slap(0.8, randf_range(0.9, 1.1)))
 	_add("bigslap", _mix(_slap(0.9, 1.6), _tone(0.4, 120, 40, 3, 0.7, 5)))

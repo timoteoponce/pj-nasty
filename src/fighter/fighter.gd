@@ -1,6 +1,6 @@
 class_name Fighter
 extends CharacterBody2D
-## A wobbly blob fighter. Body colour = health. Four attacks: slap, barf, fart, scream.
+## A wobbly blob fighter. Body colour = health. Four attacks: slap, burp, fart, scream.
 ## Controlled by a device (human) or by a Bot brain.
 
 signal died(f: Fighter, how: String)
@@ -12,8 +12,8 @@ const GRAV := 2700.0
 const POWER_TIME := 10.0
 const INK := Color(0.15, 0.12, 0.20)
 
-const COOLDOWN := {"slap": 0.32, "barf": 0.95, "fart": 0.75, "scream": 1.0}
-const SCREAMS := ["BRO", "FAH", "DUDE", "BARF", "YO", "HEY", "WHAT", "NOPE", "OOF", "BLEH", "WOW", "YIKES", "BOOGER", "POOP"]
+const COOLDOWN := {"slap": 0.32, "burp": 0.95, "fart": 0.75, "scream": 1.0}
+const SCREAMS := ["BRO", "FAH", "DUDE", "BURP", "YO", "HEY", "WHAT", "NOPE", "OOF", "BLEH", "WOW", "YIKES", "BOOGER", "POOP"]
 
 var idx := 0
 var data: Dictionary
@@ -27,21 +27,20 @@ var w := 96.0
 var h := 110.0
 
 var powers := {}          # kind -> seconds left
-var cd := {"slap": 0.0, "barf": 0.0, "fart": 0.0, "scream": 0.0}
+var cd := {"slap": 0.0, "burp": 0.0, "fart": 0.0, "scream": 0.0}
 var air_jumps := 1
 var air_farts := 1
 var coyote := 0.0
 var jump_buf := 0.0
 var hitstun := 0.0
 var invuln := 0.0
-var drop_t := 0.0
 var idle_t := 0.0
 var card_t := 0.0         # show the controls card above the head
 var join_flash := 0.0
 # silly states (read by the 3D stick-man)
 var spin_t := 0.0         # somersault (double jump / super slap)
 var trip_t := 0.0         # slipped and fell on its back
-var slime_t := 0.0        # covered in barf: green, drippy and slow
+var bubble_t := 0.0       # trapped in a burp bubble: floats up, can barely move
 var dizzy_t := 0.0        # smelled a fart: stars around the head, wobbly walk
 var handprint_t := 0.0    # red slap mark on the face
 var head_spin_t := 0.0    # head spins round after a slap
@@ -60,7 +59,6 @@ var floor_speed := 0.0
 var _prev := {}
 var _was_floor := false
 var _vy_before := 0.0
-var _puddle_slip := 0.0
 var _last_power_beep := 0.0
 
 # animation state
@@ -98,7 +96,7 @@ static func create(i: int, a: Arena) -> Fighter:
 
 func _ready() -> void:
 	collision_layer = 4
-	collision_mask = 1 | 2
+	collision_mask = 1
 	floor_snap_length = 12.0
 	floor_max_angle = deg_to_rad(50)
 	var cs := CollisionShape2D.new()
@@ -108,6 +106,13 @@ func _ready() -> void:
 	box.size = Vector2(maxf(34.0, w * 0.42), h)
 	cs.shape = box
 	add_child(cs)
+	# the big round head is solid too, so it bonks on platforms instead of poking through
+	var hcs := CollisionShape2D.new()
+	var head := CircleShape2D.new()
+	head.radius = head_r() * 0.92
+	hcs.shape = head
+	hcs.position = Vector2(0, head_center_y())
+	add_child(hcs)
 	next_blink = randf_range(1.0, 4.0)
 	z_index = 5
 
@@ -115,6 +120,18 @@ func _ready() -> void:
 ## Size of the big 3D head (shared with StickMan so hits match what you see).
 func head_r() -> float:
 	return h * 0.22 + w * 0.09
+
+
+## Head centre relative to the body centre (matches the 3D head).
+func head_center_y() -> float:
+	return h * 0.5 - (h * 0.56 + head_r() * 1.95) + head_r() * 0.98
+
+
+## The solid outline used for physics: legs/body box plus the head on top.
+func solid_rect() -> Rect2:
+	var half := maxf(maxf(34.0, w * 0.42) * 0.5, head_r() * 0.92)
+	var top := head_center_y() - head_r() * 0.92
+	return Rect2(global_position + Vector2(-half, top), Vector2(half * 2.0, h * 0.5 - top))
 
 
 ## Where hits land: from the feet up to the top of the big head, as wide as the head.
@@ -159,12 +176,12 @@ func _physics_process(delta: float) -> void:
 	elif arena.fighting:
 		inp = brain.think(delta)
 	else:
-		inp = {"x": 0.0, "jump": false, "slap": false, "barf": false, "fart": false, "scream": false, "down": false}
+		inp = {"x": 0.0, "jump": false, "slap": false, "burp": false, "fart": false, "scream": false, "down": false}
 	if not arena.fighting and arena.state_allows_move == false:
 		for k in inp:
 			inp[k] = 0.0 if k == "x" else false
 	var pressed := {}
-	for k in ["jump", "slap", "barf", "fart", "scream"]:
+	for k in ["jump", "slap", "burp", "fart", "scream"]:
 		pressed[k] = bool(inp.get(k, false)) and not bool(_prev.get(k, false))
 	_prev = inp
 
@@ -177,29 +194,31 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("powerdown", 1.0, -6.0)
 	hitstun = maxf(0.0, hitstun - delta)
 	invuln = maxf(0.0, invuln - delta)
-	drop_t = maxf(0.0, drop_t - delta)
 	card_t = maxf(0.0, card_t - delta)
-	for k in ["spin_t", "trip_t", "slime_t", "dizzy_t", "handprint_t", "head_spin_t", "_combo_t", "_dust_t", "_skid_t"]:
+	var was_bubbled := bubble_t > 0.0
+	for k in ["spin_t", "trip_t", "bubble_t", "dizzy_t", "handprint_t", "head_spin_t", "_combo_t", "_dust_t", "_skid_t"]:
 		set(k, maxf(0.0, get(k) - delta))
 	join_flash = maxf(0.0, join_flash - delta)
-	if drop_t <= 0.0 and not get_collision_mask_value(2):
-		set_collision_mask_value(2, true)
+	if was_bubbled and bubble_t <= 0.0 and alive:
+		Sfx.play("pop", randf_range(0.7, 0.9), -3.0)
+		arena.fx.sparkle(hurt_rect().get_center(), 10)
+		arena.fx.ring(hurt_rect().get_center(), Icons.BURP, 90.0)
 
 	var on_floor := is_on_floor()
 	var grav := GRAV * arena.gravity
 	var x_in: float = inp["x"] if hitstun <= 0.0 else 0.0
-	var locked := act in ["barf", "scream"] and act_t < 0.25
+	var locked := act in ["burp", "scream"] and act_t < 0.25
 	if locked:
 		x_in *= 0.25
-	if slime_t > 0.0:
-		x_in *= 0.6
+	if bubble_t > 0.0:
+		x_in *= 0.35
 	if dizzy_t > 0.0:
 		x_in = x_in * 0.65 + sin(t * 9.0) * 0.35   # wobbly zig-zag walk
 	if trip_t > 0.0:
 		x_in = 0.0
 
 	# --- horizontal
-	var slippery := floor_kind == "ice" or _puddle_slip > 0.0
+	var slippery := floor_kind == "ice"
 	var target_vx := x_in * RUN
 	if on_floor and floor_kind == "conveyor":
 		target_vx += floor_speed
@@ -215,9 +234,12 @@ func _physics_process(delta: float) -> void:
 		_skid_t = 0.35
 		Sfx.play("skid", randf_range(0.9, 1.2), -9.0)
 		arena.fx.puffs(feet(), Color(1, 1, 1, 0.8), 5, 160.0)
+		# skidding on ice can end in a pratfall
+		if slippery and trip_t <= 0.0 and hitstun <= 0.0 and randf() < 0.35:
+			_trip()
 	if absf(x_in) > 0.1 and not (act == "slap" and act_t < 0.15):
 		facing = signf(x_in)
-	# running dust, squeaky steps, slipping on barf
+	# running dust and squeaky steps
 	if on_floor and absf(velocity.x) > 280.0:
 		if _dust_t <= 0.0:
 			_dust_t = 0.12
@@ -226,12 +248,6 @@ func _physics_process(delta: float) -> void:
 		if step != _last_step:
 			_last_step = step
 			Sfx.play("step", randf_range(0.8, 1.3) * data["pitch"], -16.0)
-		if _puddle_slip > 0.0 and trip_t <= 0.0 and hitstun <= 0.0 and randf() < 0.04:
-			trip_t = 0.8
-			hitstun = 0.7
-			velocity.y = -420.0
-			Sfx.play("trip", randf_range(0.9, 1.1), -4.0)
-			arena.fx.word(global_position + Vector2(0, -h * 0.8), ["WHOOPS!", "OOPSIE!", "SLIPPY!"].pick_random(), Color(0.7, 1.0, 0.6), 40)
 	if on_floor and absf(velocity.x) < 20.0 and absf(float(inp["x"])) < 0.1 and act == "" and hitstun <= 0.0:
 		still_t += delta
 	else:
@@ -250,12 +266,7 @@ func _physics_process(delta: float) -> void:
 		jump_buf -= delta
 	var jv := JUMP_V * lerpf(1.0, sqrt(arena.gravity), 0.6)
 	if jump_buf > 0.0 and hitstun <= 0.0:
-		if inp.get("down", false) and on_floor and _on_oneway():
-			set_collision_mask_value(2, false)
-			drop_t = 0.28
-			position.y += 4
-			jump_buf = 0.0
-		elif coyote > 0.0:
+		if coyote > 0.0:
 			velocity.y = jv
 			coyote = 0.0
 			jump_buf = 0.0
@@ -272,6 +283,11 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("spin", randf_range(0.95, 1.1), -6.0)
 	if not inp.get("jump", false) and velocity.y < jv * 0.45 and hitstun <= 0.0:
 		velocity.y = lerpf(velocity.y, jv * 0.45, 0.35)
+	if bubble_t > 0.0:
+		# float gently upward inside the bubble
+		grav = -260.0
+		velocity.y = maxf(velocity.y, -170.0)
+		velocity.x *= 1.0 - 2.5 * delta
 	velocity.y += grav * delta
 	var max_fall := 1500.0
 	if arena.drag > 0.0:
@@ -281,13 +297,14 @@ func _physics_process(delta: float) -> void:
 
 	# --- attacks
 	if hitstun <= 0.0:
-		for k in ["slap", "barf", "fart", "scream"]:
+		for k in ["slap", "burp", "fart", "scream"]:
 			if pressed[k] and cd[k] <= 0.0:
 				_attack(k)
 				break
 
 	_vy_before = velocity.y
 	move_and_slide()
+	_push_from_movers()
 	_after_move()
 	_bump_others(delta)
 
@@ -330,15 +347,6 @@ func _bump_others(delta: float) -> void:
 			move_and_collide(Vector2(dir * minf(overlap * 0.2, 5.0), 0))
 
 
-func _on_oneway() -> bool:
-	for i in get_slide_collision_count():
-		var c := get_slide_collision(i)
-		var col := c.get_collider()
-		if col is Platform and (col as Platform).is_oneway():
-			return true
-	return false
-
-
 func _after_move() -> void:
 	var on_floor := is_on_floor()
 	floor_kind = ""
@@ -349,7 +357,6 @@ func _after_move() -> void:
 			var p: Platform = c.get_collider()
 			floor_kind = p.kind
 			floor_speed = p.speed
-	_puddle_slip = 1.0 if on_floor and arena.puddle_at(feet()) else maxf(0.0, _puddle_slip - get_physics_process_delta_time() * 3.0)
 	if on_floor and not _was_floor:
 		var impact := clampf(_vy_before / 1400.0, 0.0, 1.0)
 		if floor_kind == "bouncy" and _vy_before > 250.0:
@@ -361,7 +368,74 @@ func _after_move() -> void:
 			_stretch(Vector2(1.0 + impact * 0.5, 1.0 - impact * 0.4))
 			Sfx.play("land", randf_range(0.8, 1.2), -10.0 + impact * 6.0)
 			arena.fx.puffs(feet(), Color(1, 1, 1, 0.5), int(2 + impact * 5), 90.0)
+	# head bonk on the underside of a platform
+	if is_on_ceiling() and _vy_before < -300.0 and alive:
+		_stretch(Vector2(1.3, 0.7))
+		Sfx.play("thud", randf_range(1.3, 1.6), -8.0)
+		arena.fx.stars(global_position + Vector2(0, head_center_y() - head_r()), 4)
+		if randf() < 0.35:
+			arena.fx.word(global_position + Vector2(0, -h), ["BONK!", "OUCH!", "DONK!"].pick_random(), Color(1, 0.85, 0.5), 34)
+	# squashed between a floor and a ceiling (moving platform): squirt out sideways
+	if on_floor and is_on_ceiling():
+		_squish_out()
 	_was_floor = is_on_floor()
+
+
+## Moving platforms are solid but don't shove CharacterBodies by themselves: when one moves
+## into us (from the side or from above), push ourselves out of it the short way.
+func _push_from_movers() -> void:
+	var me := solid_rect()
+	for p in arena.platforms:
+		if p.kind != "moving":
+			continue
+		var r := p.top_rect()
+		if not me.intersects(r):
+			continue
+		var push_l := me.end.x - r.position.x
+		var push_r := r.end.x - me.position.x
+		var push_d := r.end.y - me.position.y
+		var push_u := me.end.y - r.position.y
+		var best := minf(minf(push_l, push_r), minf(push_d, push_u))
+		var mv := Vector2(0, -push_u)
+		if best == push_u:
+			# riding it: a rising platform runs a frame ahead, so step up on top of it
+			if push_u < 0.5 or push_u > 12.0 or velocity.y < -1.0:
+				continue
+		else:
+			mv = Vector2(-push_l, 0) if best == push_l else (Vector2(push_r, 0) if best == push_r else Vector2(0, push_d))
+		add_collision_exception_with(p)
+		var blocked := move_and_collide(mv) != null
+		remove_collision_exception_with(p)
+		if blocked:
+			_squish_out()
+		elif mv.y > 0.0:
+			velocity.y = maxf(velocity.y, 0.0)
+		me = solid_rect()
+
+
+func _squish_out() -> void:
+	var dir := facing
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_normal().y > 0.6 and c.get_collider() is Platform:
+			var r := (c.get_collider() as Platform).top_rect()
+			dir = -1.0 if global_position.x - r.position.x < r.end.x - global_position.x else 1.0
+	velocity.x = dir * 700.0
+	move_and_collide(Vector2(dir * 8.0, 0))
+	if _skid_t <= 0.0:
+		_skid_t = 0.4
+		sq = Vector2(1.6, 0.5)
+		Sfx.play("squeak", randf_range(0.9, 1.2), -6.0)
+		arena.fx.word(global_position + Vector2(0, -h), "SQUISH!", Color(1, 0.8, 0.9), 36)
+
+
+## Slip and land flat on your back (skidding on ice).
+func _trip() -> void:
+	trip_t = 0.8
+	hitstun = 0.7
+	velocity.y = -420.0
+	Sfx.play("trip", randf_range(0.9, 1.1), -4.0)
+	arena.fx.word(global_position + Vector2(0, -h * 0.8), ["WHOOPS!", "OOPSIE!", "SLIPPY!"].pick_random(), Color(0.7, 0.9, 1.0), 40)
 
 
 # ------------------------------------------------------------------ attacks
@@ -385,15 +459,17 @@ func _attack(kind: String) -> void:
 			_stretch(Vector2(1.2, 0.9))
 			# the hit lands a tiny bit later so the arm visibly swings
 			get_tree().create_timer(0.06, false).timeout.connect(_slap_hit.bind(id, big, super_slap))
-		"barf":
-			Sfx.play("bigbarf" if big else "barf", randf_range(0.9, 1.15) * (1.0 / sqrt(data["pitch"])), -2.0)
-			var n := 12 if big else 6
+		"burp":
+			Sfx.play("bigburp" if big else "burp", randf_range(0.9, 1.15) * (1.0 / sqrt(data["pitch"])), -1.0)
+			arena.fx.word(global_position + Vector2(facing * 60.0, -h * 0.9), "BIG BUUURP!" if big else ["BUUURP!", "BURP!", "URRRP!"].pick_random(), Icons.BURP, 46 if big else 38)
+			var n := 5 if big else 3
+			var mouth := global_position + Vector2(facing * w * 0.3, -h * 0.5 - head_r())
 			for i in n:
-				var b := Projectile.barf(self, id, big)
-				b.global_position = global_position + Vector2(facing * w * 0.45, -h * 0.02)
-				b.velocity = Vector2(facing * randf_range(520, 920) * (1.25 if big else 1.0), randf_range(-420, -60)) + velocity * 0.3
-				arena.add_projectile(b, i * 0.025)
-			_stretch(Vector2(1.15, 0.85))
+				var b := Projectile.burp(self, id, big)
+				b.global_position = mouth
+				b.velocity = Vector2(facing * randf_range(560, 820) * (1.2 if big else 1.0), randf_range(-160, 60)) + velocity * 0.3
+				arena.add_projectile(b, i * 0.07)
+			_stretch(Vector2(0.85, 1.2))
 		"fart":
 			Sfx.play("bigfart" if big else "fart", randf_range(0.85, 1.2), 0.0 if big else -2.0)
 			var cloud := FartCloud.new()
@@ -488,11 +564,11 @@ func hurt(dmg: int, knock: Vector2, src: Fighter, attack_id: int, kind: String) 
 		"slap":
 			handprint_t = 3.0
 			head_spin_t = 0.5
-		"barf":
-			if slime_t <= 0.0:
-				Sfx.play("squelch", randf_range(0.9, 1.2), -4.0)
-				arena.fx.word(global_position + Vector2(0, -h * 0.9), ["EWWW!", "GROSS!", "YUCK!", "SLIMED!"].pick_random(), Color(0.6, 1.0, 0.45), 40)
-			slime_t = 2.5
+		"burp":
+			if bubble_t <= 0.0:
+				Sfx.play("whee", randf_range(1.2, 1.4), -6.0)
+				arena.fx.word(global_position + Vector2(0, -h * 0.9), ["BUBBLED!", "FLOATY!", "WHEEE!", "BLOOP!"].pick_random(), Icons.BURP, 40)
+			bubble_t = 1.1
 		"fart":
 			if dizzy_t <= 0.0:
 				Sfx.say("BLEH", data["pitch"] * 1.1, -6.0)
@@ -528,7 +604,7 @@ func give_power(kind: String) -> void:
 	powers[kind] = POWER_TIME
 	Sfx.play("pickup")
 	wobble = 0.6
-	arena.fx.word(global_position + Vector2(0, -h * 0.9), {"slap": "GIANT SLAP!", "barf": "MEGA BARF!", "fart": "SUPER FART!", "scream": "LOUD MOUTH!"}[kind], Icons.COLORS[kind], 40)
+	arena.fx.word(global_position + Vector2(0, -h * 0.9), {"slap": "GIANT SLAP!", "burp": "BIG BURP!", "fart": "SUPER FART!", "scream": "LOUD MOUTH!"}[kind], Icons.COLORS[kind], 40)
 
 
 func die(how: String) -> void:
@@ -599,8 +675,8 @@ func _face_state() -> Dictionary:
 	match act:
 		"scream":
 			mouth = "shout"
-		"barf":
-			mouth = "barf"
+		"burp":
+			mouth = "burp"
 		"fart":
 			mouth = "fart"
 		"slap":
@@ -695,9 +771,9 @@ static func paint(ci: CanvasItem, c: Vector2, s: float, d: Dictionary, col: Colo
 			ci.draw_colored_polygon(Icons.ellipse(m + Vector2(0, 4 * s), mw * 0.75 + 4 * s, mw * 0.85 * o + 4 * s), INK)
 			ci.draw_colored_polygon(Icons.ellipse(m + Vector2(0, 4 * s), mw * 0.75, mw * 0.85 * o), Color(0.55, 0.12, 0.2))
 			ci.draw_colored_polygon(Icons.ellipse(m + Vector2(0, mw * 0.5 * o), mw * 0.45, mw * 0.25, 12), Color(0.95, 0.5, 0.55))
-		"barf":
+		"burp":
 			ci.draw_colored_polygon(Icons.ellipse(m + Vector2(facing * 4, 4 * s), mw * 0.7 + 4 * s, mw * 0.6 + 4 * s), INK)
-			ci.draw_colored_polygon(Icons.ellipse(m + Vector2(facing * 4, 4 * s), mw * 0.7, mw * 0.6), Icons.BARF)
+			ci.draw_colored_polygon(Icons.ellipse(m + Vector2(facing * 4, 4 * s), mw * 0.7, mw * 0.6), Icons.BURP)
 		"fart":
 			ci.draw_circle(m, 8 * s, INK)
 			ci.draw_circle(m, 4 * s, Color(0.55, 0.12, 0.2))
@@ -850,7 +926,7 @@ func draw_overlay(ci: CanvasItem, o: Vector2, screen_w: float) -> void:
 
 func _draw_card(ci: CanvasItem, at: Vector2, screen_w: float) -> void:
 	var hs := Controls.hint_set(device)
-	var items := [["move", hs["move"]], ["jump", hs["jump"]], ["slap", hs["slap"]], ["barf", hs["barf"]], ["fart", hs["fart"]], ["scream", hs["scream"]]]
+	var items := [["move", hs["move"]], ["jump", hs["jump"]], ["slap", hs["slap"]], ["burp", hs["burp"]], ["fart", hs["fart"]], ["scream", hs["scream"]]]
 	var cw := 92.0
 	var total := cw * items.size()
 	var a := clampf(card_t, 0.0, 1.0)

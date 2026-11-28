@@ -1,6 +1,6 @@
 class_name ThingView
 extends Node3D
-## 3D look of a moving gameplay thing: barf chunk, scream word, cannon ball, falling object,
+## 3D look of a moving gameplay thing: burp bubble, scream word, cannon ball, falling object,
 ## prize on a parachute or a fart cloud. Follows its node and frees itself when it's gone.
 
 var node: Node2D
@@ -26,10 +26,11 @@ func setup(n: Node2D, st: Stage3D) -> void:
 		var p := n as Projectile
 		var r := p.radius * Stage3D.PX
 		match p.kind:
-			"barf":
-				Mats.mi(Mats.sphere(r), Mats.toon(p.col, 0.25), body)
-				Mats.mi(Mats.sphere(r * 0.4), Mats.toon(Color(0.85, 0.6, 0.35)), body, Vector3(r * 0.5, r * 0.3, r * 0.4))
-				spin = Vector3(randf_range(-6, 6), randf_range(-6, 6), 0)
+			"burp":
+				# see-through soap bubble with a shiny highlight
+				Mats.mi(Mats.sphere(r), Mats.own(Color(p.col, 0.42), true), body)
+				Mats.mi(Mats.sphere(r * 0.28), Mats.own(Color(1, 1, 1, 0.9), true, true), body, Vector3(-r * 0.4, r * 0.45, r * 0.55))
+				spin = Vector3(0, 0, 0)
 			"word":
 				label = Label3D.new()
 				label.font = Icons.font()
@@ -66,7 +67,7 @@ func setup(n: Node2D, st: Stage3D) -> void:
 			Mats.mi(Mats.sphere(0.1), Mats.toon(Color(1, 1, 1)), gift, Vector3(sx * 0.1, 0.3, 0), Vector3(1.4, 0.8, 0.6))
 		label = Label3D.new()
 		label.font = Icons.font()
-		label.text = {"fart": "FART", "barf": "BARF", "slap": "SLAP", "scream": "YELL", "heart": "♥"}[pz.kind]
+		label.text = {"fart": "FART", "burp": "BURP", "slap": "SLAP", "scream": "YELL", "heart": "♥"}[pz.kind]
 		label.font_size = 64 if pz.kind != "heart" else 120
 		label.outline_size = 14
 		label.outline_modulate = Icons.INK
@@ -154,6 +155,11 @@ func _follow(delta: float) -> void:
 	body.rotation += spin * delta
 	if node is Projectile:
 		var p := node as Projectile
+		if p.kind == "burp":
+			# wobbly jelly bubble that grows in a quick pop-out
+			var g := minf(1.0, p.age * 8.0)
+			var wob := sin(p.age * 14.0 + float(p.attack_id)) * 0.09
+			body.scale = Vector3(1.0 + wob, 1.0 - wob, 1.0) * (0.3 + 0.7 * g)
 		if p.kind == "word":
 			var k := p.age / p.life
 			label.scale = Vector3.ONE * (1.0 + p.age * 1.2)

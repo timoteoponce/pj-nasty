@@ -118,7 +118,7 @@ cmd_install() {
 Type=Application
 Name=PJ-Nasty
 GenericName=Wobbly Party Brawler
-Comment=Silly blobs slap, barf, fart and scream at each other
+Comment=Silly blobs slap, burp, fart and scream at each other
 Exec=$APP_DIR/$APP.x86_64
 Icon=$APP
 Terminal=false

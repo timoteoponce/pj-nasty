@@ -1,8 +1,8 @@
 class_name Projectile
 extends Node2D
-## Flying things: barf chunks, scream words, cannon balls and stuff raining from the sky.
+## Flying things: burp bubbles, scream words, cannon balls and stuff raining from the sky.
 
-var kind := "barf"
+var kind := "burp"
 var owner_f: Fighter
 var attack_id := -1
 var big := false
@@ -21,18 +21,18 @@ var arena: Arena
 var _hit_some := false
 
 
-static func barf(f: Fighter, id: int, is_big: bool) -> Projectile:
+static func burp(f: Fighter, id: int, is_big: bool) -> Projectile:
 	var p := Projectile.new()
-	p.kind = "barf"
+	p.kind = "burp"
 	p.owner_f = f
 	p.attack_id = id
 	p.big = is_big
-	p.radius = randf_range(11, 17) * (1.4 if is_big else 1.0)
+	p.radius = randf_range(20, 30) * (1.45 if is_big else 1.0)
 	p.dmg = 2 if is_big else 1
-	# rainbow barf with the odd green chunk
-	p.col = [Color(1.0, 0.35, 0.45), Color(1.0, 0.65, 0.2), Color(1.0, 0.92, 0.3), Color(0.45, 0.9, 0.35),
-		Color(0.3, 0.75, 1.0), Color(0.7, 0.45, 1.0), Icons.BARF].pick_random()
-	p.life = 1.6
+	# soap bubbles in candy colours; they float, slow down and pop
+	p.col = [Color(1.0, 0.55, 0.75), Color(0.55, 0.85, 1.0), Icons.BURP, Color(0.6, 1.0, 0.8), Color(1.0, 0.9, 0.5)].pick_random()
+	p.grav = -90.0
+	p.life = randf_range(1.0, 1.4)
 	return p
 
 
@@ -77,7 +77,7 @@ static func rain(what: String) -> Projectile:
 func _ready() -> void:
 	z_index = 6
 	if kind == "rain":
-		var hit := arena.ray(global_position, global_position + Vector2(0, 1400), 1 | 2)
+		var hit := arena.ray(global_position, global_position + Vector2(0, 1400), 1)
 		if not hit.is_empty():
 			ground_y = hit["position"].y
 
@@ -91,6 +91,9 @@ func _physics_process(delta: float) -> void:
 	velocity.y += grav * arena.gravity * delta
 	if kind == "rain" and arena.drag > 0.0:
 		velocity.y = minf(velocity.y, 420.0)
+	if kind == "burp":
+		velocity.x *= 1.0 - 1.6 * delta
+		velocity.y = maxf(velocity.y * (1.0 - 2.0 * delta), -140.0)
 	var nxt := old + velocity * delta
 	rotation += spin * delta
 	# hit fighters
@@ -102,8 +105,8 @@ func _physics_process(delta: float) -> void:
 			var dir := signf(velocity.x) if absf(velocity.x) > 1.0 else (1.0 if f.global_position.x > nxt.x else -1.0)
 			var k := Vector2.ZERO
 			match kind:
-				"barf":
-					k = Vector2(dir * (520.0 if big else 360.0), -260.0)
+				"burp":
+					k = Vector2(dir * (480.0 if big else 340.0), -300.0)
 				"word":
 					k = Vector2(dir * (1000.0 if big else 720.0), -330.0)
 				"ball":
@@ -114,9 +117,8 @@ func _physics_process(delta: float) -> void:
 			if f.hurt(dmg, k, owner_f, id, "hazard" if owner_f == null else kind):
 				_hit_some = true
 				match kind:
-					"barf":
-						Sfx.play("splat", randf_range(0.9, 1.3), -6.0)
-						arena.fx.splat(nxt, col, 6)
+					"burp":
+						_pop(nxt)
 						arena.hitstop(0.03)
 					"word":
 						arena.hitstop(0.05)
@@ -133,15 +135,12 @@ func _physics_process(delta: float) -> void:
 					return
 	# hit the world
 	if kind != "word":
-		var mask := 1 | (2 if velocity.y > 0.0 else 0)
-		var hit := arena.ray(old, nxt, mask)
+		var hit := arena.ray(old, nxt, 1)
 		if not hit.is_empty():
 			var p: Vector2 = hit["position"]
 			match kind:
-				"barf":
-					if hit["normal"].y < -0.5:
-						arena.add_puddle(p, col)
-					arena.fx.splat(p, col, 3)
+				"burp":
+					_pop(p)
 					queue_free()
 					return
 				"ball":
@@ -159,9 +158,18 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	global_position = nxt
+	if kind == "burp" and age > life - delta * 1.5:
+		_pop(nxt)
 	if global_position.y > 1300:
 		queue_free()
 	queue_redraw()
+
+
+## Bubble pops: a little sparkle, a ring and a "pop!".
+func _pop(at: Vector2) -> void:
+	Sfx.play("pop", randf_range(0.9, 1.5), -8.0)
+	arena.fx.sparkle(at, 5)
+	arena.fx.ring(at, col, radius * 1.4)
 
 
 func _rain_color() -> Color:

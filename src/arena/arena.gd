@@ -1,7 +1,7 @@
 class_name Arena
 extends Node2D
-## Gameplay side of one scenario: an invisible 2D plane with platforms, hazards, prizes and
-## puddles (physics + rules). Its 3D look lives in `view` (Stage3D). Also answers questions for
+## Gameplay side of one scenario: an invisible 2D plane with platforms, hazards, prizes
+## (physics + rules). Its 3D look lives in `view` (Stage3D). Also answers questions for
 ## bots ("is there safe ground there?").
 
 const W := 1920.0
@@ -24,7 +24,6 @@ var fighters: Array[Fighter] = []
 var prizes: Array[Prize] = []
 var platforms: Array[Platform] = []
 var hazards: Array[Hazard] = []
-var puddles := []
 var fx: Fx3D
 var view: Stage3D
 var main: Node
@@ -121,23 +120,6 @@ func add_effect(n: Node2D) -> void:
 	view.track(n)
 
 
-func add_puddle(p: Vector2, col: Color) -> void:
-	for pd in puddles:
-		if (pd["p"] as Vector2).distance_to(p) < 30.0:
-			pd["age"] = 0.0
-			pd["r"] = minf(70.0, pd["r"] + 6.0)
-			return
-	puddles.append({"p": p, "c": col, "age": 0.0, "r": randf_range(26, 40)})
-
-
-func puddle_at(p: Vector2) -> bool:
-	for pd in puddles:
-		var pp: Vector2 = pd["p"]
-		if absf(pp.x - p.x) < pd["r"] and absf(pp.y - p.y) < 24.0:
-			return true
-	return false
-
-
 func shake(amount: float) -> void:
 	if view:
 		view.shake(amount)
@@ -170,7 +152,7 @@ func _in_goo(x: float) -> bool:
 
 ## Ground below p within dist that isn't a kill zone.
 func safe_ground(p: Vector2, dist: float) -> bool:
-	var hit := ray(p, p + Vector2(0, dist), 1 | 2)
+	var hit := ray(p, p + Vector2(0, dist), 1)
 	if hit.is_empty():
 		return false
 	var hp: Vector2 = hit["position"]
@@ -279,17 +261,11 @@ func _physics_process(delta: float) -> void:
 			_prize_t = randf_range(5.0, 8.5)
 			if prizes.size() < 3:
 				spawn_prize()
-	var keep := []
-	for pd in puddles:
-		pd["age"] += delta
-		if pd["age"] < 6.0:
-			keep.append(pd)
-	puddles = keep
 
 
 # ------------------------------------------------------------------ physics self-test
 
-var debug_stats := {"frames": 0, "stuck": 0, "fell_through": 0, "falls": 0, "overlap": 0}
+var debug_stats := {"frames": 0, "stuck": 0, "fell_through": 0, "falls": 0, "overlap": 0, "through": 0}
 
 
 ## Counts fighters overlapping solid level geometry and falls that happened over solid ground.
@@ -305,16 +281,50 @@ func debug_check() -> void:
 	for f in fighters:
 		if not f.alive:
 			continue
-		var cs: CollisionShape2D = f.get_child(0)
-		var q := PhysicsShapeQueryParameters2D.new()
-		q.shape = cs.shape
-		q.transform = cs.global_transform.translated(Vector2(0, -2))
-		q.collision_mask = 1
-		q.margin = -3.0
-		if not space.intersect_shape(q, 1).is_empty():
+		var stuck := false
+		for cs in f.get_children():
+			if not cs is CollisionShape2D:
+				continue
+			var q := PhysicsShapeQueryParameters2D.new()
+			q.shape = (cs as CollisionShape2D).shape
+			q.transform = (cs as CollisionShape2D).global_transform.translated(Vector2(0, -2))
+			q.collision_mask = 1
+			q.margin = -3.0
+			q.exclude = _mover_rids()
+			if not space.intersect_shape(q, 1).is_empty():
+				stuck = true
+		# moving platforms: the physics server runs a frame ahead of the node, so compare with
+		# where it is drawn instead
+		var sr := f.solid_rect().grow(-3.0)
+		for p in platforms:
+			if p.kind == "moving" and sr.intersects(p.top_rect()):
+				stuck = true
+		# a frame of overlap while a moving platform catches up is normal; stuck means it lasts
+		var run: int = f.get_meta("dbg_stuck_run", 0) + 1 if stuck else 0
+		f.set_meta("dbg_stuck_run", run)
+		if run >= 4:
 			debug_stats["stuck"] += 1
 			if debug_stats["stuck"] % 60 == 1:
 				print("STUCK %s at %s in %s" % [f.data["name"], f.global_position.round(), spec["name"]])
+		# went up (or down) through a platform between two frames?
+		var top := f.solid_rect().position.y
+		var bot := f.global_position.y + f.h * 0.5
+		var prev: Vector2 = f.get_meta("dbg_prev", Vector2(top, bot))
+		for p in platforms:
+			var r := p.top_rect()
+			if f.global_position.x > r.position.x + 4.0 and f.global_position.x < r.end.x - 4.0:
+				if (prev.x >= r.end.y and top < r.position.y) or (prev.y <= r.position.y and bot > r.end.y):
+					debug_stats["through"] += 1
+					print("THROUGH %s at %s in %s" % [f.data["name"], f.global_position.round(), spec["name"]])
+		f.set_meta("dbg_prev", Vector2(top, bot))
+
+
+func _mover_rids() -> Array[RID]:
+	var out: Array[RID] = []
+	for p in platforms:
+		if p.kind == "moving":
+			out.append(p.get_rid())
+	return out
 
 
 func debug_fall(f: Fighter) -> void:

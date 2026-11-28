@@ -238,10 +238,11 @@ func _process(delta: float) -> void:
 					_phys_total["fell_through"] += arena.debug_stats["fell_through"]
 					_phys_total["frames"] += arena.debug_stats["frames"]
 					_phys_total["overlap"] += arena.debug_stats["overlap"]
+					_phys_total["through"] = _phys_total.get("through", 0) + arena.debug_stats["through"]
 				if _test and _rounds_done >= scenarios.size():
 					if Game.args.has("physics-test"):
-						print("PHYSICS frames=%d stuck=%d fell_through=%d overlap=%d" % [_phys_total["frames"], _phys_total["stuck"], _phys_total["fell_through"], _phys_total["overlap"]])
-						if _phys_total["stuck"] * 1000 < _phys_total["frames"] and _phys_total["fell_through"] == 0:
+						print("PHYSICS frames=%d stuck=%d fell_through=%d through_platform=%d overlap=%d" % [_phys_total["frames"], _phys_total["stuck"], _phys_total["fell_through"], _phys_total.get("through", 0), _phys_total["overlap"]])
+						if _phys_total["stuck"] * 1000 < _phys_total["frames"] and _phys_total["fell_through"] == 0 and _phys_total.get("through", 0) == 0:
 							print("PHYSICS OK")
 					print("SCENARIOS OK %d" % _rounds_done)
 					get_tree().quit()

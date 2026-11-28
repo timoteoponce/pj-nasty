@@ -146,8 +146,7 @@ func _physics_process(delta: float) -> void:
 			var clear: bool = not st[1]
 			for f in arena.fighters:
 				if f.alive:
-					var fr := Rect2(f.global_position - Vector2(f.w * 0.21, f.h * 0.5), Vector2(f.w * 0.42, f.h))
-					if fr.intersects(block):
+					if f.solid_rect().intersects(block):
 						clear = false
 			if _body_cs.disabled == clear:
 				_body_cs.set_deferred("disabled", not clear)

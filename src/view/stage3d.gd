@@ -2,7 +2,7 @@ class_name Stage3D
 extends Node3D
 ## The 3D world for one arena. Gameplay runs on an invisible 2D plane (pixels, y down); this
 ## mirrors it in 3D (metres, y up): lit platforms with depth, goo pools, scenery, stick-men,
-## hazards, flying things, puddles, particles and the camera (shake + winner close-up).
+## hazards, flying things, particles and the camera (shake + winner close-up).
 
 const PX := 0.01
 const CAM_POS := Vector3(0, 5.3, 15.6)
@@ -18,8 +18,6 @@ var _focus: Node2D
 var _punch := 0.0
 var _plat_nodes := []     # [Platform, Node3D, jelly?]
 var _goo := []            # [Node3D top surface, base y]
-var _puddles: Array[MeshInstance3D] = []
-var _puddle_mat: StandardMaterial3D
 var _anim := []           # callables run every frame by scenery
 var _lights := []
 
@@ -52,7 +50,6 @@ func build(a: Arena) -> void:
 			add_child(hv)
 			hv.setup(h, self)
 			Mats.shadows(hv)
-	_puddle_mat = Mats.own(Color(0.6, 0.78, 0.3, 0.85), true)
 	Backdrop.build(self, a)
 
 
@@ -237,27 +234,7 @@ func _process(delta: float) -> void:
 		n.position.y = g[1] + sin(t * 2.0) * 0.03
 	for a in _anim:
 		a.call(t)
-	_update_puddles()
 	_camera(delta)
-
-
-func _update_puddles() -> void:
-	var n := arena.puddles.size()
-	while _puddles.size() < n:
-		var m := Mats.mi(Mats.cyl(0.5, 0.5, 0.02, 18), _puddle_mat, self)
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_puddles.append(m)
-	for i in _puddles.size():
-		var m := _puddles[i]
-		if i >= n:
-			m.visible = false
-			continue
-		var pd: Dictionary = arena.puddles[i]
-		var a := clampf(1.0 - (pd["age"] - 4.5) / 1.5, 0.0, 1.0)
-		m.visible = true
-		m.position = to3(pd["p"], 0.3) + Vector3(0, 0.02, 0)
-		var r: float = pd["r"] * PX * 2.0 * a
-		m.scale = Vector3(r, 1, r * 0.8)
 
 
 func track(n: Node2D) -> void:

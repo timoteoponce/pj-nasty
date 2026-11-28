@@ -1,7 +1,7 @@
 # PJ-Nasty
 
 A wobbly 2.5D stick-man party brawler for kids (ages 3–15). Floppy big-headed stick-men **slap**,
-**barf**, **fart** and **scream** ("BRO!", "FAH!", "DUDE!", "BARF!"...) at each other in lit 3D levels. Last one standing wins a crown,
+**burp**, **fart** and **scream** ("BRO!", "FAH!", "DUDE!", "BURP!"...) at each other in lit 3D levels. Last one standing wins a crown,
 then it's straight on to the next level, forever.
 
 There are no menus. The game starts already playing, with six computer-controlled characters fighting.
@@ -19,7 +19,7 @@ Linux x86_64. Needs [mise](https://mise.jdx.dev). It installs Godot 4.7.2 (pinne
 | Command | What it does |
 |---|---|
 | `./build.sh run` | Play (fullscreen). `./build.sh run -- --windowed --scenario 7` starts windowed on level 7 |
-| `./build.sh check` | Headless smoke test: audio, every level, full rounds, physics (nobody stuck or falling through floors), a player joining |
+| `./build.sh check` | Headless smoke test: audio, every level, full rounds, physics (nobody stuck, falling through floors or passing through platforms), a player joining |
 | `./build.sh install` | Export a standalone binary and install it into `~/.local` (app menu + `pj-nasty` command) |
 | `./build.sh uninstall` | Remove the user install |
 | `./build.sh pads` | List connected gamepads |
@@ -32,10 +32,9 @@ Linux x86_64. Needs [mise](https://mise.jdx.dev). It installs Godot 4.7.2 (pinne
 | Move | `A` `D` | `←` `→` | Left stick / D-pad |
 | Jump (double jump in the air) | `W` / `Space` | `↑` | `A` / Cross |
 | Slap 👋 | `F` | `,` or `M` | `X` / Square |
-| Barf 🤮 | `E` | `.` | `Y` / Triangle |
+| Burp 🫧 | `E` | `.` | `Y` / Triangle |
 | Fart 💨 (also a rocket boost!) | `S` | `↓` | `B` / Circle |
 | Scream 📢 | `Q` | `/` | `L1` / `R1` / triggers |
-| Drop through a platform | `S` + `W` | `↓` + `↑` | D-pad down + `A` |
 
 Up to 6 players (2 on the keyboard, the rest on gamepads). Leave a controller alone for 2 minutes
 and a bot takes that character back. `F11` toggles fullscreen, `F5` skips the level, `Esc` twice quits.
@@ -44,14 +43,16 @@ and a bot takes that character back. `F11` toggles fullscreen, `F5` skips the le
 
 * **Slap 👋**: a white cartoon glove smacks them and leaves a red handprint on their face. Their head
   spins around. Three quick slaps in a row make a spinning **SUPER SLAP**.
-* **Barf 🤮**: rainbow barf with sprinkles. Anyone hit gets **slimed**: green, drippy and slow. Barf
-  puddles are slippery, so running through them can make you fall flat on your back.
+* **Burp 🫧**: a big rattly "BUUURP!" that blows candy-coloured soap bubbles. Anyone hit gets
+  **bubbled**: trapped in a bubble, floating up helplessly until it pops.
 * **Fart 💨**: a green and purple stink cloud with buzzing flies. It blasts people away and makes them
   **dizzy**: stars circle their head and they zig-zag around. In the air it works as a rocket boost.
 * **Scream 📢**: the word flies out in rainbow letters with rainbow shockwave rings. It knocks
   people back and **blows their hat off**.
 * **Jump on someone's head** for a bouncy STOMP. Characters bump into each other instead of
   walking through, and crushers are solid blocks you can ride.
+* **Platforms are solid** from every side: you can't jump up through them. Jump at them from the
+  side (double jump helps) or you'll **BONK** your head on the underside.
 * **Jump twice** for a somersault. Turning around at full speed makes a squeaky skid. Sprinting makes
   the arms windmill. Stand still for a few seconds and your stick-man starts dancing.
 
@@ -63,7 +64,7 @@ and a bot takes that character back. `F11` toggles fullscreen, `F5` skips the le
 * **Holes, goo, lava and water** are an instant out. Spikes, spinners, boxing gloves, crushers, zappers,
   cannons and things falling from the sky hurt you. Trampolines, fans, bumpers, ice, conveyor belts and
   moving platforms just make things wild.
-* **Falling prizes** (on parachutes) power up a move for 10 seconds: Giant Slap, Mega Barf, Super Fart,
+* **Falling prizes** (on parachutes) power up a move for 10 seconds: Giant Slap, Big Burp, Super Fart,
   Loud Mouth. A heart heals you. A ring around the icon above your head drains to show time left.
 * An announcer calls out *Ready? Fight! Finished! Winner! Schooled!* (you're "schooled" when someone
   knocks you out). After 55 seconds it's *Hurry up!* and stuff rains down.

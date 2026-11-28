@@ -49,6 +49,7 @@ var _poofed := false
 var handprint: Node3D
 var handprint_mat: StandardMaterial3D
 var dizzy_stars: Array[MeshInstance3D] = []
+var bubble: Node3D
 var _hat_vel := Vector3.ZERO
 var _hat_flying := false
 var _hat_t := 0.0
@@ -132,6 +133,12 @@ func setup(fighter: Fighter, st: Stage3D) -> void:
 	handprint.visible = false
 	for i in 3:
 		dizzy_stars.append(Mats.mi(Mats.sphere(0.06), Mats.solid([Color(1, 0.9, 0.2), Color(1, 0.5, 0.8), Color(0.4, 0.9, 1)][i], 0.5, 1.5), self))
+	# soap bubble you get trapped in when burped on
+	bubble = Node3D.new()
+	add_child(bubble)
+	Mats.mi(Mats.sphere(1.0), Mats.own(Color(Icons.BURP, 0.28), true), bubble)
+	Mats.mi(Mats.sphere(0.22), Mats.own(Color(1, 1, 1, 0.8), true, true), bubble, Vector3(-0.45, 0.5, 0.6))
+	bubble.visible = false
 	# soft blob shadow
 	shadow = Mats.mi(Mats.cyl(0.5, 0.5, 0.01, 20), Mats.clear(Color(0, 0, 0, 0.28), true), stage)
 
@@ -251,7 +258,7 @@ func _local_pose() -> Dictionary:
 					hand = hand.lerp(Vector2(fc * (f.w * 0.3 + reach * 0.75), -H * 0.1), k)
 			"scream":
 				hand = head + Vector2(fc * head_r * 0.9, head_r * 0.5 + sgn * 6.0)
-			"barf":
+			"burp":
 				hand = hip + Vector2(fc * 10.0, -torso_l * 0.4)
 			"fart":
 				hand = hip + Vector2(-fc * 20.0, 4.0 + sgn * 6.0)
@@ -271,7 +278,7 @@ func _local_pose() -> Dictionary:
 		if k != "ft_f" and k != "ft_b":
 			q = hip + rot * (q - hip)
 		out[k] = q
-	# somersault (double jump / super slap) and pratfall (slipped on barf)
+	# somersault (double jump / super slap) and pratfall (slipped on burp)
 	if f.spin_t > 0.0:
 		var ang := -fc * TAU * (1.0 - f.spin_t / 0.42)
 		for k in out:
@@ -398,10 +405,6 @@ func _render() -> void:
 		hc = hc.lerp(Color(1, 0.55, 0.55), 0.35 + 0.35 * sin(f.t * 14.0))
 	if f.flash > 0.0:
 		hc = hc.lerp(Color.WHITE, 0.75)
-	if f.slime_t > 0.0:
-		hc = hc.lerp(Color(0.55, 0.95, 0.3), 0.6 * minf(1.0, f.slime_t))
-		if randf() < 0.12 and f.alive:
-			f.arena.fx.burst(p["head"] + Vector2(randf_range(-20, 20), 10), Color(0.55, 0.95, 0.3), 1, 40.0)
 	if not f.alive:
 		hc = hc.lerp(Color(0.75, 0.75, 0.8), 0.5)
 	mat_body.albedo_color = hc
@@ -436,6 +439,14 @@ func _render() -> void:
 	if f.head_spin_t > 0.0:
 		yaw += TAU * 2.0 * (1.0 - f.head_spin_t / 0.5)
 	head_node.rotation = Vector3(0, yaw, tilt)
+	bubble.visible = f.bubble_t > 0.0 and f.alive
+	if bubble.visible:
+		var hrr := f.hurt_rect()
+		var br := hrr.size.y * 0.58 * Stage3D.PX
+		var wob := sin(f.t * 11.0) * 0.06
+		var grow := minf(1.0, (1.1 - f.bubble_t) * 10.0)
+		bubble.position = Stage3D.to3(hrr.get_center(), 0.0)
+		bubble.scale = Vector3(1.0 + wob, 1.0 - wob, 1.0) * br * grow
 	handprint.visible = f.handprint_t > 0.0 and body_visible
 	handprint_mat.albedo_color = Color(0.95, 0.15, 0.25, 0.8 * minf(1.0, f.handprint_t))
 	var dz := (f.dizzy_t > 0.0 or (f.hp <= 3 and f.alive)) and body_visible
@@ -499,9 +510,9 @@ func _face() -> void:
 	match f.act:
 		"scream":
 			ms = Vector3(1.0, 1.25 + 0.2 * sin(f.act_t * 50.0), 0.6)
-		"barf":
+		"burp":
 			ms = Vector3(1.1, 0.9, 0.6)
-			mc = Icons.BARF
+			mc = Icons.BURP
 		"fart":
 			ms = Vector3(0.45, 0.45, 0.5)
 		"slap":

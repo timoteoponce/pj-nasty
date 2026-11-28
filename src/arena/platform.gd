@@ -1,6 +1,7 @@
 class_name Platform
 extends AnimatableBody2D
-## Ground, blocks and floating platforms. Kinds: solid, oneway, ice, conveyor, moving, bouncy.
+## Ground, blocks and floating platforms. Kinds: solid, ice, conveyor, moving, bouncy.
+## All of them are solid from every side (no jumping up through platforms).
 
 var kind := "solid"
 var size := Vector2(100, 26)
@@ -34,21 +35,15 @@ func is_thin() -> bool:
 	return size.y <= 32.0
 
 
-func is_oneway() -> bool:
-	return is_thin()
-
-
 func _ready() -> void:
 	sync_to_physics = kind == "moving"
-	collision_layer = 2 if is_oneway() else 1
+	collision_layer = 1
 	collision_mask = 0
 	var cs := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = size
 	cs.shape = shape
 	cs.position = size * 0.5
-	cs.one_way_collision = is_oneway()
-	cs.one_way_collision_margin = 12.0
 	add_child(cs)
 	z_index = 2
 

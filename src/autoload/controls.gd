@@ -4,26 +4,26 @@ extends Node
 
 const KB1 := {
 	"left": [KEY_A], "right": [KEY_D], "jump": [KEY_W, KEY_SPACE], "down": [KEY_S],
-	"slap": [KEY_F], "barf": [KEY_E], "fart": [KEY_S, KEY_G], "scream": [KEY_Q],
+	"slap": [KEY_F], "burp": [KEY_E], "fart": [KEY_S, KEY_G], "scream": [KEY_Q],
 }
 const KB2 := {
 	"left": [KEY_LEFT], "right": [KEY_RIGHT], "jump": [KEY_UP], "down": [KEY_DOWN],
-	"slap": [KEY_COMMA, KEY_M, KEY_KP_1], "barf": [KEY_PERIOD, KEY_KP_2],
+	"slap": [KEY_COMMA, KEY_M, KEY_KP_1], "burp": [KEY_PERIOD, KEY_KP_2],
 	"fart": [KEY_DOWN, KEY_KP_0], "scream": [KEY_SLASH, KEY_KP_3],
 }
 # SDL standard layout: A=Cross B=Circle X=Square Y=Triangle.
 const PAD := {
 	"jump": [JOY_BUTTON_A], "slap": [JOY_BUTTON_X], "fart": [JOY_BUTTON_B, JOY_BUTTON_DPAD_DOWN],
-	"barf": [JOY_BUTTON_Y], "scream": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER],
+	"burp": [JOY_BUTTON_Y], "scream": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER],
 	"down": [JOY_BUTTON_DPAD_DOWN],
 }
-const BUTTONS := ["jump", "slap", "barf", "fart", "scream", "down"]
+const BUTTONS := ["jump", "slap", "burp", "fart", "scream", "down"]
 
 ## Short labels for the on-screen control cards.
 const HINTS := {
-	"kb1": {"move": "A D", "jump": "W", "slap": "F", "barf": "E", "fart": "S", "scream": "Q"},
-	"kb2": {"move": "← →", "jump": "↑", "slap": ",", "barf": ".", "fart": "↓", "scream": "/"},
-	"pad": {"move": "Stick", "jump": "✕ A", "slap": "▢ X", "barf": "△ Y", "fart": "○ B", "scream": "L1 R1"},
+	"kb1": {"move": "A D", "jump": "W", "slap": "F", "burp": "E", "fart": "S", "scream": "Q"},
+	"kb2": {"move": "← →", "jump": "↑", "slap": ",", "burp": ".", "fart": "↓", "scream": "/"},
+	"pad": {"move": "Stick", "jump": "✕ A", "slap": "▢ X", "burp": "△ Y", "fart": "○ B", "scream": "L1 R1"},
 }
 
 var _raw_keys := {}  # physical keycode -> pressed, from events (works with physical_keycode for both KB sides)
@@ -45,7 +45,7 @@ func hint_set(device: String) -> Dictionary:
 	return HINTS.get(device, HINTS["kb1"])
 
 
-## Current held state of a device: {x: -1..1, jump, slap, barf, fart, scream, down: bool}
+## Current held state of a device: {x: -1..1, jump, slap, burp, fart, scream, down: bool}
 func read(device: String) -> Dictionary:
 	var s := {"x": 0.0}
 	if device == "kb1" or device == "kb2":

@@ -15,7 +15,7 @@ var _wander := 0.0
 
 
 func think(delta: float) -> Dictionary:
-	var out := {"x": 0.0, "jump": false, "slap": false, "barf": false, "fart": false, "scream": false, "down": false}
+	var out := {"x": 0.0, "jump": false, "slap": false, "burp": false, "fart": false, "scream": false, "down": false}
 	_think -= delta
 	_retarget -= delta
 	_jump_hold -= delta
@@ -80,8 +80,15 @@ func _decide() -> void:
 	_wander -= _think
 	if randf() < 0.05:
 		_x = -_x
-	# climb toward targets above
-	if on_floor and d.y < -130.0 and randf() < 0.75:
+	# climb toward targets above: platforms are solid, so first step out from under any
+	# platform overhead (toward its nearest edge), then jump up beside it
+	var roof := _roof_above()
+	if on_floor and d.y < -130.0 and roof != Rect2():
+		var gx_l := roof.position.x - me.w * 0.5 - 30.0
+		var gx_r := roof.end.x + me.w * 0.5 + 30.0
+		var gx := gx_l if absf(me.global_position.x - gx_l) < absf(me.global_position.x - gx_r) else gx_r
+		_x = signf(gx - me.global_position.x)
+	elif on_floor and d.y < -130.0 and randf() < 0.75:
 		_jump_hold = randf_range(0.2, 0.35)
 	elif not on_floor and me.velocity.y > 50.0 and d.y < -100.0 and me.air_jumps > 0 and randf() < 0.5:
 		_press["jump"] = true
@@ -89,10 +96,11 @@ func _decide() -> void:
 	# random hop for life
 	if on_floor and randf() < 0.04:
 		_jump_hold = 0.15
-	# drop down to targets below on one-way platforms
-	if on_floor and d.y > 180.0 and absf(d.x) < 260.0 and randf() < 0.4:
-		_press["down"] = true
-		_press["jump"] = true
+	# get down to targets below: walk off the nearest edge of what we stand on
+	if on_floor and d.y > 180.0 and absf(d.x) < 260.0:
+		var fl := _floor_rect()
+		if fl != Rect2() and fl.position.y < 900.0:
+			_x = -1.0 if me.global_position.x - fl.position.x < fl.end.x - me.global_position.x else 1.0
 	# hazards nearby: back off
 	var hz := a.hazard_push(me.global_position)
 	if hz != 0.0:
@@ -108,7 +116,7 @@ func _decide() -> void:
 	if same_level and absf(d.x) < 135.0 and facing_ok and randf() < aggr:
 		_press["slap"] = true
 	elif same_level and absf(d.x) < 520.0 and facing_ok and randf() < aggr * 0.45:
-		_press["barf" if randf() < 0.5 else "scream"] = true
+		_press["burp" if randf() < 0.5 else "scream"] = true
 	elif absf(d.x) < 170.0 and not facing_ok and absf(d.y) < 120.0 and randf() < aggr * 0.6:
 		_press["fart"] = true
 	elif randf() < 0.025:
@@ -117,6 +125,24 @@ func _decide() -> void:
 		var k: String = me.powers.keys()[0]
 		if k != "heart":
 			_press[k] = true
+
+
+## Platform right above our head (within a jump), or an empty Rect2.
+func _roof_above() -> Rect2:
+	var top := me.solid_rect().position.y
+	var hit := me.arena.ray(Vector2(me.global_position.x, top - 2.0), Vector2(me.global_position.x, top - 260.0), 1)
+	if not hit.is_empty() and hit["collider"] is Platform:
+		return (hit["collider"] as Platform).top_rect()
+	return Rect2()
+
+
+## The platform we're standing on, or an empty Rect2.
+func _floor_rect() -> Rect2:
+	var fp := me.feet()
+	var hit := me.arena.ray(fp + Vector2(0, -4), fp + Vector2(0, 30), 1)
+	if not hit.is_empty() and hit["collider"] is Platform:
+		return (hit["collider"] as Platform).top_rect()
+	return Rect2()
 
 
 ## Runs every frame: don't walk off ledges, and try to rescue a fall.
